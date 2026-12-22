@@ -1,5 +1,6 @@
 #include "airplay.h"
 
+#include "src/system/core/features.h"
 #include "src/system/core/respath.h"
 
 #include <ctype.h>
@@ -336,7 +337,7 @@ static void name_for_wire(char *out, size_t out_size) {
 }
 
 bool airplay_available(void) {
-	return access(SHAIRPORT_BIN, X_OK) == 0 && access(SHAIRPORT_ON, X_OK) == 0 && access(SHAIRPORT_OFF, X_OK) == 0;
+	return NET_FEATURES && access(SHAIRPORT_BIN, X_OK) == 0 && access(SHAIRPORT_ON, X_OK) == 0 && access(SHAIRPORT_OFF, X_OK) == 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -917,6 +918,9 @@ static void *ctl_worker(void *unused) {
 }
 
 void airplay_set_enabled(bool on) {
+	if (!NET_FEATURES) {
+		return;
+	}
 	// Registered here rather than at startup: this is the first moment there is
 	// anything to hand back, and it costs nothing to set again.
 	audio_set_external_release_cb(airplay_release_output);

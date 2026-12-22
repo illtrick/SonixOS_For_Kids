@@ -12,6 +12,7 @@
 #include "src/gui/shell/keyboard.h"
 #include "src/gui/shell/theme.h"
 #include "src/gui/shell/toast.h"
+#include "src/system/core/features.h"
 #include "src/system/core/lang.h"
 #include "src/system/device/power.h"
 #include "src/system/net/wifi.h"
@@ -339,6 +340,10 @@ static void build_password_panel(gui_config_t *cfg) {
 }
 
 void setupwifi_init(gui_config_t *cfg) {
+	// No panel: setupwifi_show() goes straight on to the clock.
+	if (!NET_FEATURES) {
+		return;
+	}
 	panel = top_panel(cfg);
 	lv_obj_set_style_pad_all(panel, cfg->padding, 0);
 	lv_obj_set_style_pad_top(panel, cfg->padding * 2, 0);

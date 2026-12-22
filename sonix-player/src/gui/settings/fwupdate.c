@@ -8,6 +8,7 @@
 #include "src/gui/fonts/fonts.h"
 #include "src/gui/shell/gui.h"
 #include "src/gui/shell/theme.h"
+#include "src/system/core/features.h"
 #include "src/system/core/lang.h"
 #include "src/system/device/firmware.h"
 #include "src/system/device/ota.h"
@@ -661,6 +662,10 @@ static void show_choice(void) {
 }
 
 void fwupdate_show(void) {
+	if (!NET_FEATURES) {
+		lv_async_call(sd_run, NULL); // nothing to choose from: only the card
+		return;
+	}
 	if (!veil) {
 		build();
 	}

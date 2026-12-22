@@ -16,6 +16,7 @@
 #include "src/gui/shell/theme.h"
 #include "src/gui/shell/toast.h"
 #include "src/gui/shell/topbar.h"
+#include "src/system/core/features.h"
 #include "src/system/core/lang.h"
 #include "src/system/net/wifi.h"
 
@@ -834,6 +835,9 @@ static lv_obj_t *make_rows(lv_obj_t *parent) {
 }
 
 void wifisettings_init(gui_config_t *cfg) {
+	if (!NET_FEATURES) {
+		return;
+	}
 	lv_obj_t *container = settingsrow_page(wifisettings_screen, cfg, "wi_fi");
 
 	settingsrow_toggle(container, "wi_fi", &wifi_switch, switch_changed_cb);

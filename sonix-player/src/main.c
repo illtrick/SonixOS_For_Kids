@@ -23,6 +23,7 @@
 #include "src/gui/nowplaying/player.h"
 #include "src/gui/settings/powersettings.h"
 #include "src/gui/settings/settings.h"
+#include "src/system/core/features.h"
 #include "src/system/device/adb.h"
 #include "src/system/audio/alsa-controls.h"
 #include "src/system/playback/sleeptimer.h"
@@ -88,6 +89,21 @@ static void host_shot_poll_cb(lv_timer_t *timer) {
 }
 #endif
 
+// A card that was used with plain Sonix Player can hold tracks streamed there.
+// This build has no service to tell them apart by, only the folder they are in.
+static bool is_streamed_track(const char *path) { return !NET_FEATURES && strstr(path, "/.local/") != NULL; }
+
+#if !NET_FEATURES
+static void forget_streamed_tracks(const char *root) {
+	static const char *const DIRS[] = {QOBUZCACHE_DIR, TIDALCACHE_DIR, PODCASTCACHE_DIR, DLNACACHE_DIR};
+	for (size_t i = 0; root && root[0] && i < sizeof(DIRS) / sizeof(DIRS[0]); i++) {
+		char dir[600];
+		snprintf(dir, sizeof(dir), "%.500s/%s", root, DIRS[i]);
+		library_forget_under(dir);
+	}
+}
+#endif
+
 // "Remember track", deferred: restoring the remembered track kicks off a cover
 // decode and an audio open, which must not run while the very first frame is
 // still being put together. It is scheduled a moment after the UI has painted.
@@ -96,7 +112,7 @@ static bool restore_saved_track(void) {
 	char saved_track[512];
 	double saved_pos = 0;
 	if (!library_playback_state_load(saved_track, sizeof(saved_track), &saved_pos) ||
-		access(saved_track, R_OK) != 0) {
+		access(saved_track, R_OK) != 0 || is_streamed_track(saved_track)) {
 		return false;
 	}
 
@@ -1940,6 +1956,9 @@ int main(int argc, char **argv) {
 	// the end of every track.
 	audio_set_gapless(config_get_int("audio", "gapless", 0) != 0);
 	clock_init();
+	if (!NET_FEATURES) {
+		clock_set_auto(false); // a zone found on the network stays, as if set by hand
+	}
 	adb_apply_saved_state();
 	// The buttons on the headset cable: the kernel module starts disabled and
 	// only remembers what was last written to it, so the configured state has
@@ -1958,11 +1977,13 @@ int main(int argc, char **argv) {
 	// The streaming services' application keys, and Qobuz with them. Before
 	// the GUI builds its pages, because the Qobuz page is drawn one way or
 	// the other depending on whether the keys are there.
+#if NET_FEATURES
 	streamkeys_init();
 	qobuz_init();
 	tidal_init();
 	lastfm_init();
 	listenbrainz_init();
+#endif
 
 	lv_init();
 
@@ -2161,9 +2182,12 @@ int main(int argc, char **argv) {
 		audiobookdb_open(db_path);
 
 		// And the radio's own: the starred stations and the last few played.
-		radio_store_open(db_root);
+		if (NET_FEATURES) {
+			radio_store_open(db_root);
+		}
 	}
 
+#if NET_FEATURES
 	// TLS, so an https:// station can be opened at all. Warmed up here rather
 	// than on first use for two reasons: the first call parses a ~200 KB
 	// certificate bundle, which on this CPU is long enough to be felt if it
@@ -2183,6 +2207,7 @@ int main(int argc, char **argv) {
 	podcaststate_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	// And where a track arriving over DLNA lands: same card, same reason.
 	dlna_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
+#endif
 	// And where the emulator looks for Games/GB and Games/GBC. Unlike the
 	// lines above this uses gui_cfg.sd_root_path and not storage_sd_root():
 	// those write a cache, which belongs on the real card, while games are
@@ -2195,11 +2220,15 @@ int main(int argc, char **argv) {
 	// Rows pointing into the stream caches are dropped once at boot: a cache
 	// file may be gone, and starring a streamed track goes to the account
 	// rather than to the local database.
+#if NET_FEATURES
 	library_forget_under(qobuzcache_dir());
 	library_forget_under(tidalcache_dir());
 	if (!tls_available()) {
 		fprintf(stderr, "tls: unavailable; https radio stations cannot be opened\n");
 	}
+#else
+	forget_streamed_tracks(gui_cfg.sd_root_path);
+#endif
 
 	// The radios, before the interface: both read their switch out of the
 	// config here, and the Wireless pages are built from those switches, so a

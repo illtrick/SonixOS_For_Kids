@@ -10,6 +10,7 @@
 #include <utime.h>
 #include <unistd.h>
 
+#include "src/system/core/features.h"
 #include "src/system/device/system.h"
 #include "src/system/net/http.h"
 #include "src/system/core/utils.h"
@@ -310,7 +311,8 @@ static void *download_main(void *arg) {
 bool podcastdl_owns(const char *path) {
 	const char *base = podcastdl_root();
 	size_t n = strlen(base);
-	return path && n > 0 && strncasecmp(path, base, n) == 0 && path[n] == '/';
+	// Without the podcast pages, what was downloaded is a file like any other.
+	return NET_FEATURES && path && n > 0 && strncasecmp(path, base, n) == 0 && path[n] == '/';
 }
 
 bool podcastdl_start(const podcast_episode_t *episode, const char *feed_title, const char *feed_author,

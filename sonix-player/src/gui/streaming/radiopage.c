@@ -22,6 +22,7 @@
 #include "src/gui/shell/keyboard.h"
 #include "src/gui/wireless/wifisettings.h"
 #include "src/system/core/config.h"
+#include "src/system/core/features.h"
 #include "src/system/core/lang.h"
 #include "src/system/library/library.h"
 #include "src/system/streaming/radio.h"
@@ -1369,6 +1370,9 @@ static void build_search_page(gui_config_t *cfg) {
 }
 
 void radiopage_init(gui_config_t *cfg) {
+	if (!NET_FEATURES) {
+		return;
+	}
 	g_cfg = cfg;
 
 	radio_init();

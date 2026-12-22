@@ -9,10 +9,14 @@
 #include "src/gui/streaming/radiopage.h"
 #include "src/gui/shell/settingsrow.h"
 #include "src/gui/streaming/tidalpage.h"
+#include "src/system/core/features.h"
 
 lv_obj_t *streaming_screen;
 
 void streaming_init(gui_config_t *cfg) {
+	if (!NET_FEATURES) {
+		return;
+	}
 	qobuzpage_init(cfg);
 	tidalpage_init(cfg);
 	podcastpage_init(cfg);

@@ -1,5 +1,6 @@
 #include "wifitransfer.h"
 
+#include "src/system/core/features.h"
 #include "src/system/core/respath.h"
 
 #include <dirent.h>
@@ -742,13 +743,16 @@ static void *apply_thread(void *arg) {
 // public
 // ---------------------------------------------------------------------------
 
-bool wifitransfer_available(void) { return exists(THTTPD_BIN) && (exists(WEB_DIR) || exists(WEB_SRC)); }
+bool wifitransfer_available(void) { return NET_FEATURES && exists(THTTPD_BIN) && (exists(WEB_DIR) || exists(WEB_SRC)); }
 
 // Bumped by every change of intent, so the cached answer below is thrown away
 // rather than outliving the toggle by up to a second.
 static uint32_t running_cache_generation;
 
 void wifitransfer_set_enabled(bool on) {
+	if (!NET_FEATURES) {
+		return;
+	}
 	g_enabled = on;
 	running_cache_generation++;
 

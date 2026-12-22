@@ -15,6 +15,7 @@
 #include "src/system/audio/audio.h"
 #include "src/system/audio/eq.h"
 #include "src/system/core/config.h"
+#include "src/system/core/features.h"
 #include "src/system/decode/aacdec.h"
 #include "src/system/net/hls.h"
 #include "src/system/net/http.h"
@@ -3153,6 +3154,9 @@ static void transport_stop(void) {
 // Starts the transport for whatever is in now_station. The caller owns the
 // now_state bookkeeping.
 static bool transport_start(void) {
+	if (!NET_FEATURES) {
+		return false;
+	}
 	transport_stop();
 
 	unsigned mine = ++play_generation;
@@ -3167,7 +3171,7 @@ static bool transport_start(void) {
 }
 
 bool radio_play(const radio_station_t *station) {
-	if (!station || radio_station_problem(station)) {
+	if (!NET_FEATURES || !station || radio_station_problem(station)) {
 		return false;
 	}
 
@@ -3294,7 +3298,7 @@ bool radio_current_station(radio_station_t *out) {
 }
 
 void radio_init(void) {
-	if (worker_started) {
+	if (!NET_FEATURES || worker_started) {
 		return;
 	}
 	worker_started = true;

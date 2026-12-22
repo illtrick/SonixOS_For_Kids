@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "src/system/core/config.h"
+#include "src/system/core/features.h"
 #include "src/system/core/json.h"
 #include "src/system/device/tzrules.h"
 #include "src/system/net/http.h"
@@ -353,6 +354,7 @@ static char pending_rule[ZONE_TEXT_MAX];
 bool clock_auto_enabled(void) { return auto_on; }
 
 void clock_set_auto(bool on) {
+	on = on && NET_FEATURES; // automatic is the network's time
 	if (on == auto_on) {
 		return;
 	}
@@ -483,6 +485,9 @@ static void *ntp_worker(void *unused) {
 // Starts an attempt unless one is running, or, without `force`, one was made
 // in the last half hour. True when one is running now.
 static bool network_sync_start(bool force) {
+	if (!NET_FEATURES) {
+		return false;
+	}
 	if (access(NTPDATE_BIN, X_OK) != 0) {
 		return false; // not this firmware
 	}

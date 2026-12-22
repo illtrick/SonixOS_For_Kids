@@ -16,6 +16,7 @@
 #include "src/gui/wireless/wifisettings.h"
 #include "src/system/audio/alsa-controls.h"
 #include "src/system/audio/audio.h"
+#include "src/system/core/features.h"
 #include "src/system/playback/device_state.h"
 #include "src/system/remote/dlna.h"
 #include "src/system/core/lang.h"
@@ -354,6 +355,9 @@ static void wifi_row_cb(lv_event_t *e) {
 // ---------------------------------------------------------------------------
 
 void dlna_page_init(gui_config_t *cfg) {
+	if (!NET_FEATURES) {
+		return;
+	}
 	lv_obj_t *container = settingsrow_page(dlna_screen, cfg, "dlna");
 
 	settingsrow_toggle(container, "dlna", &toggle, toggle_changed_cb);

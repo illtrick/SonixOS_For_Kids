@@ -1,6 +1,7 @@
 #include "sonixlink.h"
 #include "sonixlink_bt.h"
 
+#include "src/system/core/features.h"
 #include "src/system/core/respath.h"
 
 #include <arpa/inet.h>
@@ -363,6 +364,9 @@ bool sonixlink_get_enabled(void) {
 }
 
 void sonixlink_set_enabled(bool on) {
+	if (!NET_FEATURES) {
+		return;
+	}
 	pthread_mutex_lock(&lock);
 	enabled = on;
 	pthread_mutex_unlock(&lock);
@@ -3142,6 +3146,9 @@ void sonixlink_init(void) {
 	}
 	for (int i = 0; i < MAX_CLIENTS; i++) {
 		clients[i].fd = -1;
+	}
+	if (!NET_FEATURES) {
+		return; // neither over Wi-Fi nor over Bluetooth, whatever the config says
 	}
 
 	pthread_mutex_lock(&lock);

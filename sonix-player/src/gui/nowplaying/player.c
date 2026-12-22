@@ -26,6 +26,7 @@
 #include "src/gui/shell/theme.h"
 #include "src/gui/shell/toast.h"
 #include "src/gui/shell/topbar.h"
+#include "src/system/core/features.h"
 #include "src/system/device/power.h"
 #include "src/system/playback/sleeptimer.h"
 #include "src/system/gearboy/gearboy.h"
@@ -1779,7 +1780,7 @@ static void lyrics_find_sync(bool full) {
 	if (!lyrics_find_btn) {
 		return;
 	}
-	bool show = full && lyrics_now;
+	bool show = NET_FEATURES && full && lyrics_now; // the button searches online
 	if (!show) {
 		lv_obj_set_hidden(lyrics_find_btn, true);
 		lyrics_find_make_room(NULL);
@@ -2260,6 +2261,9 @@ static void lyrics_drag_cb(lv_event_t *e) {
 	if (code == LV_EVENT_PRESSED) {
 		tracking = opening ? !lyrics_now && lyrics_available() && lyrics_loaded : lyrics_now;
 		asking = opening && !lyrics_has_words();
+		if (!NET_FEATURES && asking) {
+			tracking = false; // nowhere to download them from
+		}
 		engaged = false;
 		lv_indev_get_point(indev, &start);
 		return;

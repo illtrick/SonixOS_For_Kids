@@ -16,6 +16,7 @@
 #include "src/gui/shell/theme.h"
 #include "src/gui/wireless/wifisettings.h"
 #include "src/system/audio/audio.h"
+#include "src/system/core/features.h"
 #include "src/system/core/lang.h"
 #include "src/system/library/library.h"
 #include "src/system/net/wifi.h"
@@ -439,7 +440,7 @@ static void screen_unloaded_cb(lv_event_t *e) {
 }
 
 void wifitransfer_page_open_started(void) {
-	if (!wifitransfer_screen) {
+	if (!NET_FEATURES || !wifitransfer_screen) {
 		return;
 	}
 	start_on_load = true;
@@ -476,6 +477,9 @@ static void refresh_accent(void) {
 // ---------------------------------------------------------------------------
 
 void wifitransfer_page_init(gui_config_t *cfg) {
+	if (!NET_FEATURES) {
+		return;
+	}
 	lv_obj_t *container = settingsrow_page(wifitransfer_screen, cfg, "transfer");
 
 	settingsrow_toggle(container, "wifitransfer_title", &toggle, toggle_changed_cb);

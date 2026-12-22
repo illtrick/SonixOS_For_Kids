@@ -17,6 +17,7 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 
+#include "src/system/core/features.h"
 #include "src/system/device/clock.h"
 #include "src/system/core/config.h"
 #include "src/system/core/logging.h"
@@ -38,6 +39,11 @@
 #define UDHCPC "udhcpc"
 #define WIFI_ON_SCRIPT "/usr/bin/wifi_on.sh"
 #define WIFI_OFF_SCRIPT "/usr/bin/wifi_off.sh"
+
+// NET_FEATURES 0: how often and how many times the radio is looked at after
+// boot. The slowest of the firmware's own Wi-Fi scripts gives up after 35 s.
+#define KEEP_DOWN_EVERY_MS 5000
+#define KEEP_DOWN_CHECKS 13
 
 // The name the device announces over DHCP, same as wifi_on.sh's default.
 #define WIFI_HOSTNAME "HiBy_Music"
@@ -282,7 +288,17 @@ static uint32_t now_ms(void) {
 // is on: wifi_on.sh powers the chip and loads the driver.
 #define WIFI_RADIO_POWER "/sys/devices/platform/bcm_wlbt_power/wifi_power"
 
+// Whether the chip has power or an interface, whatever this build makes of it.
+static bool radio_is_up(void) {
+	char power[8];
+	return access("/sys/class/net/" WIFI_IFACE, F_OK) == 0 ||
+		   (slurp(WIFI_RADIO_POWER, power, sizeof(power)) && atoi(power) != 0);
+}
+
 bool wifi_available(void) {
+	if (!NET_FEATURES) {
+		return false;
+	}
 	return access("/sys/class/net/" WIFI_IFACE, F_OK) == 0 || access(WIFI_RADIO_POWER, F_OK) == 0;
 }
 
@@ -554,6 +570,7 @@ static void run_script(const char *path) {
 }
 
 static void do_power(bool on) {
+	on = on && NET_FEATURES;
 	char command[64];
 	char reply[128];
 
@@ -1267,6 +1284,9 @@ static bool take_job(job_t *out) {
 }
 
 static void post_job(const job_t *job) {
+	if (!NET_FEATURES) {
+		return;
+	}
 	pthread_mutex_lock(&lock);
 	if (queue_count < JOB_QUEUE_LEN) {
 		queue[(queue_head + queue_count) % JOB_QUEUE_LEN] = *job;
@@ -1365,8 +1385,31 @@ static void *wifi_worker(void *arg) {
 // public
 // ---------------------------------------------------------------------------
 
+// Without the network features there is no worker and nothing to switch on. The
+// player's own config is not asked, and should anything else in the firmware
+// have raised the radio while booting, it is taken down again.
+static void *radio_keep_down(void *arg) {
+	(void)arg;
+	thread_be_background("wifi-off");
+	for (int i = 0; i < KEEP_DOWN_CHECKS; i++) {
+		if (radio_is_up()) {
+			printf("wifi: the radio is up; taking it down\n");
+			do_power(false);
+		}
+		sleep_ms(KEEP_DOWN_EVERY_MS);
+	}
+	return NULL;
+}
+
 void wifi_init(void) {
 	if (worker_running) {
+		return;
+	}
+	if (!NET_FEATURES) {
+		g_status.state = WIFI_STATE_OFF;
+		if (pthread_create(&worker, NULL, radio_keep_down, NULL) == 0) {
+			pthread_detach(worker);
+		}
 		return;
 	}
 
@@ -1398,7 +1441,7 @@ bool wifi_get_enabled(void) {
 }
 
 static void set_enabled(bool on, bool remember) {
-	if (!worker_running) {
+	if (!NET_FEATURES || !worker_running) {
 		return;
 	}
 
