@@ -1103,6 +1103,7 @@ static lv_obj_t *keep_articles_switch;
 static lv_obj_t *detect_changes_switch;
 static lv_obj_t *nowplaying_screen;
 static lv_obj_t *allow_delete_switch;
+static lv_obj_t *allow_delete_note;
 static lv_obj_t *library_screen;
 static lv_obj_t *album_view_switch;
 static lv_obj_t *album_head_switch;
@@ -1559,7 +1560,7 @@ static void build_library_page(gui_config_t *cfg) {
 	// from the card and from the library. Off by default: it is the one
 	// button on these lists that cannot be undone.
 	settingsrow_toggle(container, "musicsettings_allow_delete", &allow_delete_switch, allow_delete_cb);
-	option_note(container, "musicsettings_allow_delete_note");
+	allow_delete_note = option_note(container, "musicsettings_allow_delete_note");
 	if (medialist_allow_delete()) {
 		lv_obj_add_state(allow_delete_switch, LV_STATE_CHECKED);
 	}
@@ -1907,6 +1908,12 @@ void musicsettings_parental_changed(void) {
 	bool gain = parental_allowed(PARENTAL_LINEOUT_GAIN);
 	lv_obj_set_hidden(gain_row, !gain);
 	lv_obj_set_hidden(dsd_row, !gain);
+
+	// Deleting tracks goes with the file manager, which is where a parent is told
+	// that files can be deleted.
+	bool files = parental_allowed(PARENTAL_FILES);
+	lv_obj_set_hidden(lv_obj_get_parent(allow_delete_switch), !files);
+	lv_obj_set_hidden(allow_delete_note, !files);
 
 	// The parent's limit takes the place of this one, which goes on holding
 	// where it is the lower of the two.

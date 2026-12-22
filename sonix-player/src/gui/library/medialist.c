@@ -34,6 +34,7 @@
 #include "src/gui/shell/confirm.h"
 #include "src/gui/shell/toast.h"
 #include "src/gui/shell/topbar.h"
+#include "src/system/parental/parental.h"
 
 lv_obj_t *medialist_screen;
 lv_obj_t *medialist_tracks_screen;
@@ -1276,7 +1277,7 @@ static void sel_buttons_show(panel_t *p, bool on) {
 	show_if(p->sel_unlist_btn, on && playlist);
 	show_if(p->sel_close_btn, on);
 	if (p->sel_delete_btn) {
-		bool bin = on && allow_delete && !p->from_paths;
+		bool bin = on && allow_delete && parental_allowed(PARENTAL_FILES) && !p->from_paths;
 		show_if(p->sel_delete_btn, bin);
 		lv_obj_move_foreground(p->sel_delete_btn);
 		// Room under the last row while the bin is up, so that row can be

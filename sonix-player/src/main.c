@@ -27,6 +27,7 @@
 #include "src/system/device/adb.h"
 #include "src/system/audio/alsa-controls.h"
 #include "src/system/parental/parental.h"
+#include "src/system/parental/parentalfiles.h"
 #include "src/system/playback/sleeptimer.h"
 #include "src/system/audio/usbaudio.h"
 #include "src/system/audio/audio.h"
@@ -113,7 +114,7 @@ static bool restore_saved_track(void) {
 	char saved_track[512];
 	double saved_pos = 0;
 	if (!library_playback_state_load(saved_track, sizeof(saved_track), &saved_pos) ||
-		access(saved_track, R_OK) != 0 || is_streamed_track(saved_track)) {
+		access(saved_track, R_OK) != 0 || is_streamed_track(saved_track) || parental_file_blocked(saved_track)) {
 		return false;
 	}
 
