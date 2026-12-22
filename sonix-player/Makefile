@@ -59,6 +59,10 @@ endif
 #                               card produces routinely.
 CFLAGS = -O3 -g -Wall -MMD -MP -D_FILE_OFFSET_BITS=64 -I. -I$(LVGL_DIR) -DLV_CONF_INCLUDE_SIMPLE=1 -DGB_CORE=1
 
+# Asserts carry the name of their source file. Without the folder it was built
+# in, which says whose computer that was.
+CFLAGS += -ffile-prefix-map=$(CURDIR)/=
+
 # SonixOS For Kids: NET=1 puts Wi-Fi and streaming back (src/system/core/features.h).
 NET ?= 0
 CFLAGS += -DNET_FEATURES=$(NET)
