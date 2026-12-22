@@ -6,6 +6,7 @@
 #include "lvgl/lvgl.h"
 
 #include "src/gui/fonts/fonts.h"
+#include "src/gui/shell/confirm.h"
 #include "src/gui/shell/gui.h"
 #include "src/gui/shell/theme.h"
 #include "src/system/core/features.h"
@@ -663,7 +664,9 @@ static void show_choice(void) {
 
 void fwupdate_show(void) {
 	if (!NET_FEATURES) {
-		lv_async_call(sd_run, NULL); // nothing to choose from: only the card
+		// Nothing to choose from, only the card: so ask, rather than have one
+		// tap start it.
+		confirm_show("system_update_firmware", "system_update_confirm", "system_update", sd_run, NULL);
 		return;
 	}
 	if (!veil) {
