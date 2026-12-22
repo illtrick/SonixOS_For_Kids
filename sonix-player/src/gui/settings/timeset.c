@@ -13,6 +13,7 @@
 #include "src/gui/shell/tabbar.h"
 #include "src/gui/shell/theme.h"
 #include "src/gui/shell/topbar.h"
+#include "src/system/core/features.h"
 #include "src/system/device/clock.h"
 #include "src/system/core/lang.h"
 #include "src/system/device/power.h"
@@ -1082,6 +1083,7 @@ void timeset_init(gui_config_t *cfg) {
 	tabbar_create(&mode_tabs, content);
 	tabbar_add(&mode_tabs, "timeset_manual", mode_pick_cb, (void *)(intptr_t)MODE_MANUAL);
 	tabbar_add(&mode_tabs, "timeset_automatic", mode_pick_cb, (void *)(intptr_t)MODE_AUTOMATIC);
+	lv_obj_set_hidden(mode_tabs.bar, !NET_FEATURES); // by hand is the only way
 
 	auto_status = lv_label_create(content);
 	lv_label_set_long_mode(auto_status, LV_LABEL_LONG_WRAP);

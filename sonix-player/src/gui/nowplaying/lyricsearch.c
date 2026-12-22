@@ -11,6 +11,7 @@
 #include "src/gui/shell/switcher.h"
 #include "src/gui/shell/theme.h"
 #include "src/gui/shell/toast.h"
+#include "src/system/core/features.h"
 #include "src/system/core/lang.h"
 
 lv_obj_t *lyricsearch_screen;
@@ -257,6 +258,9 @@ static void unloaded_cb(lv_event_t *e) {
 }
 
 void lyricsearch_init(gui_config_t *cfg) {
+	if (!NET_FEATURES) {
+		return;
+	}
 	lv_obj_add_style(lyricsearch_screen, &theme_style_screen, 0);
 	title_label = settingsrow_title(lyricsearch_screen, cfg, "lyrics_results");
 	settingsrow_title_corner_slots(title_label, cfg, 0);

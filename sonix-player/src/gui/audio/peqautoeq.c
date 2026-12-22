@@ -21,6 +21,7 @@
 #include "src/gui/shell/theme.h"
 #include "src/gui/shell/toast.h"
 #include "src/system/audio/eq.h"
+#include "src/system/core/features.h"
 #include "src/system/core/lang.h"
 #include "src/system/core/utils.h"
 #include "src/system/net/http.h"
@@ -834,6 +835,9 @@ static void build_pages(gui_config_t *config) {
 }
 
 void peqautoeq_init(gui_config_t *config) {
+	if (!NET_FEATURES) {
+		return;
+	}
 	cfg = config;
 	set_paths();
 	build_pages(config);

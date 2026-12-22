@@ -13,6 +13,7 @@
 #include "src/gui/shell/switcher.h"
 #include "src/gui/shell/theme.h"
 #include "src/gui/wireless/wifisettings.h"
+#include "src/system/core/features.h"
 #include "src/system/remote/airplay.h"
 #include "src/system/core/lang.h"
 #include "src/system/net/wifi.h"
@@ -233,6 +234,9 @@ static void wifi_row_cb(lv_event_t *e) {
 // ---------------------------------------------------------------------------
 
 void airplay_page_init(gui_config_t *cfg) {
+	if (!NET_FEATURES) {
+		return;
+	}
 	lv_obj_t *container = settingsrow_page(airplay_screen, cfg, "airplay");
 
 	settingsrow_toggle(container, "airplay", &toggle, toggle_changed_cb);
