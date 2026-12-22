@@ -7,6 +7,7 @@
 #include "lvgl/lvgl.h"
 
 #include "src/gui/fonts/fonts.h"
+#include "src/gui/parental/parentalgate.h"
 #include "src/gui/settings/processespage.h"
 #include "src/gui/shell/settingsrow.h"
 #include "src/gui/shell/switcher.h"
@@ -17,6 +18,7 @@
 #include "src/system/library/library.h"
 #include "src/system/core/logging.h"
 #include "src/system/core/config.h"
+#include "src/system/parental/parental.h"
 
 lv_obj_t *devoptions_screen;
 
@@ -193,17 +195,59 @@ static void add_note(lv_obj_t *container, const char *key) {
 	lv_label_set_text(note, tr(key));
 }
 
+// Both of these get past the parental controls: ADB is a way into the player
+// from a computer, and the dev build replaces the player with a file on the
+// card. While controls are on each is off unless a parent switched it on here,
+// behind the code, which is what these two settings remember. One left on from
+// before -- controls just turned on, or a player updated from plain Sonix
+// Player -- goes off.
+#define PARENTAL_SECTION "parental"
+#define ADB_BY_PARENT "adb_by_parent"
+#define DEVBOOT_BY_PARENT "devboot_by_parent"
+
+static void remember_by_parent(const char *key, bool on) {
+	config_set_int(PARENTAL_SECTION, key, on && parental_active() ? 1 : 0);
+	config_save();
+}
+
+static void apply_parental(void) {
+	static int known = -1; // whether controls were on the last time
+	bool on = parental_active();
+	if (known == (int)on) {
+		return; // some other change: a switch, the volume
+	}
+	bool turned_on = known == 0;
+	known = on;
+	if (!on) {
+		return;
+	}
+
+	if (turned_on) {
+		remember_by_parent(ADB_BY_PARENT, false);
+		remember_by_parent(DEVBOOT_BY_PARENT, false);
+	}
+	if (sd_devboot_enabled() && !config_get_int(PARENTAL_SECTION, DEVBOOT_BY_PARENT, 0)) {
+		sd_devboot_set(false);
+	}
+	if ((adb_switched_on() || adb_is_running()) && !config_get_int(PARENTAL_SECTION, ADB_BY_PARENT, 0)) {
+		adb_set_enabled(false);
+	}
+}
+
 static void adb_toggled_cb(lv_event_t *e) {
 	(void)e;
 	adb_wanted = lv_obj_has_state(adb_switch, LV_STATE_CHECKED);
 	adb_pending = true;
 	adb_asked_at = lv_tick_get();
+	remember_by_parent(ADB_BY_PARENT, adb_wanted);
 	adb_set_enabled(adb_wanted);
 }
 
 static void sd_devboot_toggled_cb(lv_event_t *e) {
 	(void)e;
-	sd_devboot_set(lv_obj_has_state(sd_devboot_switch, LV_STATE_CHECKED));
+	bool on = lv_obj_has_state(sd_devboot_switch, LV_STATE_CHECKED);
+	remember_by_parent(DEVBOOT_BY_PARENT, on);
+	sd_devboot_set(on);
 }
 
 static void log_toggled_cb(lv_event_t *e) {
@@ -288,4 +332,9 @@ void devoptions_init(gui_config_t *cfg) {
 
 	lv_obj_add_event_cb(devoptions_screen, screen_loaded_cb, LV_EVENT_SCREEN_LOADED, NULL);
 	lv_obj_add_event_cb(devoptions_screen, screen_unloaded_cb, LV_EVENT_SCREEN_UNLOADED, NULL);
+
+	parental_gate_protect(devoptions_screen);
+	parental_gate_protect(processespage_screen);
+	apply_parental();
+	parental_on_change(apply_parental);
 }

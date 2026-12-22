@@ -7,6 +7,7 @@
 #include "lvgl/lvgl.h"
 
 #include "src/gui/fonts/fonts.h"
+#include "src/gui/parental/parentalnotice.h"
 #include "src/gui/shell/confirm.h"
 #include "src/gui/shell/icons.h"
 #include "src/gui/shell/settingsrow.h"
@@ -672,10 +673,14 @@ static void panel_close(void) {
 	auto_waiting_wifi = false;
 	auto_retries_left = 0;
 	auto_retry_pending = false;
+	bool setup = first_boot;
 	first_boot = false;
 	lv_obj_set_hidden(panel, true);
 	if (tz_panel) {
 		lv_obj_set_hidden(tz_panel, true);
+	}
+	if (setup) {
+		parentalnotice_show(); // the last of the first-start pages
 	}
 }
 

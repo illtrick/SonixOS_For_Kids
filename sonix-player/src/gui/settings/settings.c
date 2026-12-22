@@ -14,6 +14,7 @@
 #include "src/gui/settings/kblayoutpage.h"
 #include "src/gui/shell/keyboard.h"
 #include "src/gui/nowplaying/player.h"
+#include "src/gui/parental/parentalgate.h"
 #include "src/gui/settings/powersettings.h"
 #include "src/gui/settings/remap.h"
 #include "src/gui/settings/screensaver.h"
@@ -335,6 +336,19 @@ static void build_screen_page(gui_config_t *cfg) {
 	theme_register_refresh(screensaver_refresh);
 }
 
+// Developer options hold ADB and the dev build: behind the parents' code.
+static void devoptions_open(void) { switch_screen(devoptions_screen); }
+
+static void devoptions_clicked_cb(lv_event_t *e) {
+	(void)e;
+	parental_gate("developer_options", devoptions_open);
+}
+
+static void parental_clicked_cb(lv_event_t *e) {
+	(void)e;
+	parental_gate_controls();
+}
+
 // The developer options row is kept in a global because it appears and
 // disappears: it is always in the list, but only visible once unlocked.
 static lv_obj_t *devoptions_row;
@@ -561,6 +575,9 @@ void settings_init(gui_config_t *cfg) {
 	// Hidden until the build number in System > Info is tapped five times.
 	// Built regardless, so unlocking is a visibility change rather than a
 	// rebuild of the page.
-	devoptions_row = settingsrow_add(container, "developer_options", NULL, switch_screen_cb, devoptions_screen);
+	devoptions_row = settingsrow_add(container, "developer_options", NULL, devoptions_clicked_cb, NULL);
 	settings_refresh_devoptions();
+
+	settingsrow_heading(container, "parental_section");
+	settingsrow_add(container, "parental_controls", NULL, parental_clicked_cb, NULL);
 }
