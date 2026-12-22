@@ -8,6 +8,9 @@
 #define SIDE_PAD 30
 #define TOP_PAD 40
 #define BODY_GAP 22
+// For the languages that need a line or two more than the page has.
+#define TIGHT_TOP_PAD 16
+#define TIGHT_GAP 14
 
 static lv_obj_t *add_label(lv_obj_t *parent, const lv_font_t *font, lv_style_t *style) {
 	lv_obj_t *label = lv_label_create(parent);
@@ -99,4 +102,11 @@ void parentalsheet_words(parentalsheet_t *sheet, const char *title, const char *
 	lv_label_set_text(sheet->note, tr(note));
 	lv_label_set_text(sheet->button_label, tr(button));
 	lv_obj_scroll_to_y(sheet->body, 0, LV_ANIM_OFF);
+	lv_obj_set_style_pad_top(sheet->body, TOP_PAD, 0);
+	lv_obj_set_style_pad_row(sheet->body, BODY_GAP, 0);
+	lv_obj_update_layout(sheet->body);
+	if (lv_obj_get_scroll_bottom(sheet->body) > 0) {
+		lv_obj_set_style_pad_top(sheet->body, TIGHT_TOP_PAD, 0);
+		lv_obj_set_style_pad_row(sheet->body, TIGHT_GAP, 0);
+	}
 }

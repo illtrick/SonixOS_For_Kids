@@ -475,7 +475,11 @@ static void paint_pad(void) {
 	}
 
 	lv_obj_set_hidden(forgot_key, !asking);
-	lv_label_set_text(forgot_label, tr(mode == MODE_RECOVER ? "parental_lost_it" : "parental_forgot"));
+	const char *help = tr(mode == MODE_RECOVER ? "parental_lost_it" : "parental_forgot");
+	lv_point_t size;
+	lv_text_get_size(&size, help, &font_ui_22, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+	lv_obj_set_style_text_font(forgot_label, size.x > KEY_W ? &font_ui_18 : &font_ui_22, 0);
+	lv_label_set_text(forgot_label, help);
 }
 
 static void refresh_theme(void) {
@@ -723,6 +727,7 @@ static void build_pad(int top) {
 
 	forgot_key = add_key(KEY_FORGOT, 0, 3, key_h);
 	forgot_label = add_text(forgot_key, &font_ui_22, &theme_style_text, LV_TEXT_ALIGN_CENTER);
+	lv_label_set_long_mode(forgot_label, LV_LABEL_LONG_CLIP); // one line: "Vergessen?" must not lose its mark
 	lv_obj_center(forgot_label);
 
 	lv_obj_t *arrow = lv_image_create(add_key(KEY_DELETE, 2, 3, key_h));

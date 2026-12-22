@@ -97,6 +97,7 @@ static void show_rows(void) {
 		lv_obj_set_hidden(feature_rows[i].card, !on);
 	}
 	lv_obj_set_hidden(off_note, on);
+	lv_obj_invalidate(lv_obj_get_parent(active_row.card)); // or the old scrollbar stays painted
 }
 
 static void active_toggled_cb(lv_event_t *e) {
