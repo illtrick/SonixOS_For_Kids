@@ -1,5 +1,8 @@
 ﻿# Sonix Player
 
+> **SonixOS For Kids** is this player for the HiBy R1 with parental controls and
+> no networking: see **[PARENTAL_CONTROLS.md](PARENTAL_CONTROLS.md)**.
+
 > [!Note]
 > Huge thanks for Jepl4r/M4ttia for being the one to start this project!
 
