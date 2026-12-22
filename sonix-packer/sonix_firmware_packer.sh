@@ -169,6 +169,21 @@ STOCK_UNUSED=(
 	'usr/lib/libpcrecpp.so*'
 )
 
+# What Wi-Fi and the network need, left out unless the script runs with NET=1,
+# like the player built with NET_FEATURES 0 this goes with. Some of it comes
+# from the assets, so it is removed whatever put it there. Bluetooth shares the
+# chip but not the driver: bcm_wlbt_power and wlbt-wifi stay, and wifi_off.sh
+# with them, so the player can still make sure the radio is down.
+NET_ONLY=(
+	module_driver/brcmfmac.ko module_driver/brcmutil.ko
+	usr/sbin/wpa_supplicant usr/sbin/wpa_cli
+	usr/bin/wifi_on.sh usr/bin/wifi_up.sh
+	usr/bin/thttpd usr/bin/udp_server
+	usr/bin/cgic_deamon usr/bin/cgic_enable usr/bin/cgic_disable
+	usr/bin/shairport usr/bin/shairport_on.sh usr/bin/dmrd
+	usr/bin/ntpdate
+)
+
 # The stock debugging tools, removed only with --strip-debug-tools: about
 # 4.5 MB on each model. Checked against both models' images: nothing that
 # stays starts or links any of them -- not the init scripts, not the scripts
@@ -892,6 +907,16 @@ build_one() {
 
 	remove_stock_paths "${STOCK_UNUSED[@]}"
 	say ""
+
+	if [ "${NET:-0}" != 1 ]; then
+		step "[$MODEL_NAME] removing Wi-Fi and the network services (NET=1 keeps them)"
+		for path in "${NET_ONLY[@]}"; do
+			[ -e "$SQUASH_DIR/$path" ] || [ -L "$SQUASH_DIR/$path" ] || continue
+			rm -f "$SQUASH_DIR/$path"
+			say "    $path removed"
+		done
+		say ""
+	fi
 
 	# ==========================================================================
 	# 6c. The debugging tools, with --strip-debug-tools
