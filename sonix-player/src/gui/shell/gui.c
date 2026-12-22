@@ -60,6 +60,8 @@
 #include "src/gui/settings/powersettings.h"
 #include "src/gui/shell/powermenu.h"
 #include "src/gui/shell/quickpanel.h"
+#include "src/gui/parental/parentalgate.h"
+#include "src/gui/parental/parentalnotice.h"
 #include "src/gui/bluetooth/btreceiverpage.h"
 #include "src/gui/audio/dacpage.h"
 #include "src/gui/audio/metronomepage.h"
@@ -89,6 +91,7 @@
 #include "src/system/device/system.h"
 #include "src/system/device/usb.h"
 #include "src/system/device/power.h"
+#include "src/system/parental/parental.h"
 
 #include "lvgl/lvgl.h"
 #include "lvgl/src/display/lv_display_private.h"
@@ -577,7 +580,18 @@ static void power_menu_async_cb(void *unused) {
 void gui_notify_power_menu(void) { gui_post(power_menu_async_cb, NULL); }
 
 
+// Both ends of a screen-off (power_set_wake_hook). The parents' pages lock
+// here, before the next frame is drawn, so the wake never opens on one.
+static bool screen_hook(void) {
+	parental_gate_screen_dark();
+	return screensaver_prepare();
+}
+
 void gui_init(gui_config_t *cfg) {
+	// The rules before the pages: each page asks what it may show as it is
+	// built.
+	parental_init();
+
 	// Colours first: every screen below styles itself from the active palette.
 	theme_init();
 
@@ -706,6 +720,7 @@ void gui_init(gui_config_t *cfg) {
 	remap_init(cfg);
 	ccsettings_init(cfg);
 	kblayoutpage_init(cfg); // the keyboard-language row on the same page
+	parental_gate_init(cfg); // the code page, which the rows below open
 	settings_init(cfg);
 	devoptions_init(cfg);
 	processespage_init(cfg); // the processes page the devoptions entry opens
@@ -779,7 +794,7 @@ void gui_init(gui_config_t *cfg) {
 	// on it rather than on the page) and when it lights up again; and the
 	// player tells it to let go of the artwork before freeing it, because a
 	// track can change while the screensaver sits behind a blanked panel.
-	power_set_wake_hook(screensaver_prepare);
+	power_set_wake_hook(screen_hook);
 	player_set_cover_release_cb(screensaver_release_artwork);
 
 	// The notice card: the interface's card style, wrapping, and only as tall
@@ -858,6 +873,7 @@ void gui_init(gui_config_t *cfg) {
 	// path where the language has already been answered before.
 	welcome_init(cfg);
 	setupwifi_init(cfg); // the step between the language and the clock
+	parentalnotice_init(cfg); // and the one after it
 
 	// Ahead of everything else, and only on a device that has never been booted:
 	// the greeting. Its button opens the language picker itself, which in turn
@@ -866,6 +882,8 @@ void gui_init(gui_config_t *cfg) {
 		welcome_show_first_boot();
 	} else if (timeset_needed()) {
 		timeset_show();
+	} else {
+		parentalnotice_show(); // a player updated from plain Sonix Player
 	}
 
 	switch_screen(main_menu_screen);
