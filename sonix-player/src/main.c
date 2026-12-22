@@ -25,6 +25,7 @@
 #include "src/gui/settings/settings.h"
 #include "src/system/device/adb.h"
 #include "src/system/audio/alsa-controls.h"
+#include "src/system/parental/parental.h"
 #include "src/system/playback/sleeptimer.h"
 #include "src/system/audio/usbaudio.h"
 #include "src/system/audio/audio.h"
@@ -1896,6 +1897,7 @@ int main(int argc, char **argv) {
 	bool first_start = stat(config_file, &config_st) != 0;
 #endif
 	config_init(config_file);
+	parental_init();
 
 	// A start by the cable is the charging screen alone, until the power key is
 	// held: before anything else opens the display, the keys or the audio.

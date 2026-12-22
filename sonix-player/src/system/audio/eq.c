@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "src/system/core/config.h"
+#include "src/system/parental/parental.h"
 
 // The classic ISO octave centres every 10-band graphic EQ uses (and the ten
 // bands the stock player's geq carries).
@@ -2109,6 +2110,10 @@ static void chain_run_pass(int n, int channels, float step) {
 }
 
 static bool process_prepare(int frame_count, int channels, int sample_rate) {
+	// The switches keep what they were set to, and act again when this does.
+	if (!parental_allowed(PARENTAL_SOUND_EFFECTS)) {
+		return false;
+	}
 	if ((!eq_enabled && !mseb_enabled && !peq_enabled) || frame_count <= 0 || sample_rate <= 0) {
 		return false;
 	}

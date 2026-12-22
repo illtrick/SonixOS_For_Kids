@@ -199,6 +199,11 @@ void device_state_scrub_commit(void);
 bool device_state_scrub_active(double *position_out);
 void device_state_stop(void);
 
+// After a change of the parental controls: if what is loaded may no longer be
+// played, its position is saved and the player is left with nothing loaded.
+// True when that happened.
+bool device_state_parental_changed(void);
+
 // Call just before stopping playback because the storage it is reading from is
 // being taken away -- the card removed, or exported to a computer. It notes
 // where the track was, so that the next press of play carries on from there

@@ -6,6 +6,7 @@
 #include "src/system/core/config.h"
 #include "src/system/bluetooth/bluetooth.h"
 #include "src/system/device/usb.h"
+#include "src/system/parental/parental.h"
 
 #include <alsa/asoundlib.h>
 #include <dirent.h>
@@ -494,8 +495,11 @@ void usbaudio_apply_volume(int percent) {
 	if (percent < 0) {
 		percent = 0;
 	}
-	if (percent > 100) {
-		percent = 100;
+	// Here and not only in the volume setters: a device just plugged in is set
+	// before the volume profile is swapped, from whatever the last output was at.
+	int ceiling = parental_volume_ceiling();
+	if (percent > ceiling) {
+		percent = ceiling;
 	}
 	bool mute = percent == 0;
 	long target = mute ? 0 : alsa_volume_gain_db100(percent);
