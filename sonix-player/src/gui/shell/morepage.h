@@ -19,4 +19,11 @@ extern lv_obj_t *morepage_screen;
 
 void morepage_init(gui_config_t *cfg);
 
+// False when the parental controls have taken every tile: then the main menu
+// has no tile for this page either.
+bool morepage_has_tiles(void);
+
+// Puts the tiles up again after a change of the parental controls.
+void morepage_refresh(void);
+
 #endif /* GUI_MOREPAGE_H */

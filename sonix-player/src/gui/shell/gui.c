@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "src/gui/library/browser.h"
+#include "src/gui/parental/parentalhooks.h"
 #include "src/gui/nowplaying/coverflow.h"
 #include "src/gui/settings/ccsettings.h"
 #include "src/gui/nowplaying/chapters.h"
@@ -769,6 +770,7 @@ void gui_init(gui_config_t *cfg) {
 	}
 
 	quickpanel_init(cfg); // above the pages, under the popover/power menu
+	parentalhooks_init(); // after every page it takes away and brings back
 	popover_init(); // last: its veil must sit above the other top-layer chrome
 	powersettings_init(cfg);
 	confirm_init(cfg);

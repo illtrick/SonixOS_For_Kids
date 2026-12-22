@@ -10,6 +10,10 @@
 // the page), the transport controls and the brightness slider. Tap outside or
 // swipe up to put it away.
 void quickpanel_init(gui_config_t *cfg);
+
+// Puts the buttons up again after a change of the parental controls. The saved
+// order is left alone.
+void quickpanel_parental_changed(void);
 void quickpanel_open(void);
 
 // True while something else owns the device (USB DAC mode, Wi-Fi transfer) and

@@ -30,6 +30,8 @@
 #include "src/system/library/folderorder.h"
 #include "src/system/playback/device_state.h"
 #include "src/gui/shell/toast.h"
+#include "src/system/parental/parental.h"
+#include "src/system/parental/parentalfiles.h"
 #include "src/system/playback/playlist.h"
 #include "src/system/core/lang.h"
 #include "src/system/core/utils.h"
@@ -1238,6 +1240,14 @@ static bool list_directory(const char *path, listing_t *out, cue_sheet_t *sheets
 			continue; // unplayable files are not listed
 		}
 
+		if (is_dir && !parental_allowed(PARENTAL_AUDIOBOOKS)) {
+			char dir_path[PATH_BUF + sizeof(de->d_name) + 1];
+			snprintf(dir_path, sizeof(dir_path), "%s/%s", path, de->d_name);
+			if (parental_is_audiobook_path(dir_path)) {
+				continue; // nothing in it would play
+			}
+		}
+
 		if (!is_dir) {
 			bool claimed = false;
 			for (size_t i = 0; i < claim_count && !claimed; i++) {
@@ -1383,6 +1393,11 @@ static void reader_start(void) {
 }
 
 static void browser_open_dir(const char *path) {
+	// Left standing in the audiobooks when they were taken away.
+	if (!parental_allowed(PARENTAL_AUDIOBOOKS) && parental_is_audiobook_path(path)) {
+		path = root_path;
+	}
+
 	// The chosen rows are entries of the listing about to go.
 	selection_stop();
 
