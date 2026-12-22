@@ -2,6 +2,7 @@
 
 #include "http.h"
 
+#include "src/system/core/features.h"
 #include "src/system/net/tls.h"
 #include "src/system/core/lang.h"
 
@@ -192,6 +193,10 @@ static void dns_follow_resolv_conf(void) {
 // is what keeps a station that goes quiet from holding the radio thread: the
 // read comes back EAGAIN and the caller can give up.
 static int connect_to(const char *host, int port, int timeout_secs) {
+	// The one way out of the player: closed here for every service at once.
+	if (!NET_FEATURES) {
+		return -1;
+	}
 	char service[16];
 	snprintf(service, sizeof(service), "%d", port);
 

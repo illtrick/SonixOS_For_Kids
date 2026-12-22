@@ -1,5 +1,6 @@
 #include "dlna.h"
 
+#include "src/system/core/features.h"
 #include "src/system/core/respath.h"
 
 #include <dirent.h>
@@ -127,7 +128,7 @@ unsigned dlna_serial(void) {
 // connection to the daemon each time -- an unbounded connect() on the UI
 // thread. The socket existing is enough: sys_server starts dmrd, and without
 // sys_server the socket is not there.
-bool dlna_available(void) { return access(DMRD_BIN, X_OK) == 0 && access(SYSSERVER_SOCKET_PATH, F_OK) == 0; }
+bool dlna_available(void) { return NET_FEATURES && access(DMRD_BIN, X_OK) == 0 && access(SYSSERVER_SOCKET_PATH, F_OK) == 0; }
 
 const char *dlna_name(void) {
 	static char name[80];
@@ -1221,6 +1222,9 @@ static void *ctl_worker(void *unused) {
 }
 
 void dlna_set_enabled(bool on) {
+	if (!NET_FEATURES) {
+		return;
+	}
 	pthread_mutex_lock(&ctl_lock);
 
 	if (!ctl_thread_started) {

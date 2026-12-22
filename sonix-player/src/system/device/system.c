@@ -22,6 +22,7 @@
 #include "src/gui/nowplaying/cover.h"
 #include "src/gui/settings/screensaver.h"
 #include "src/gui/shell/gui.h"
+#include "src/system/core/features.h"
 #include "src/system/device/sysinfo.h"
 #include "src/system/bluetooth/bluetooth.h"
 #include "src/system/bluetooth/btlog.h"
@@ -862,12 +863,14 @@ static void card_databases_attach(const char *root) {
 	eq_presets_set_dir(root);
 	peq_presets_set_dir(root);
 	mseb_presets_set_dir(root);
+#if NET_FEATURES
 	qobuzcache_set_root(root);
 	tidalcache_set_root(root);
 	podcastcache_set_root(root);
 	podcastsubs_set_root(root);
 	podcaststate_set_root(root);
 	dlna_set_root(root);
+#endif
 	gbdb_set_root(root);
 
 	// The log, from the setting rather than from a remembered flag: a flag does

@@ -10,6 +10,7 @@
 #include <sys/statvfs.h>
 #include <unistd.h>
 
+#include "src/system/core/features.h"
 #include "src/system/core/json.h"
 #include "src/system/core/sha256.h"
 #include "src/system/core/utils.h"
@@ -344,6 +345,9 @@ static void *check_thread(void *unused) {
 }
 
 bool ota_check_start(void) {
+	if (!NET_FEATURES) {
+		return false;
+	}
 	if (!begin(OTA_CHECKING)) {
 		return false;
 	}
@@ -510,6 +514,9 @@ static void *download_thread(void *unused) {
 }
 
 bool ota_download_start(void) {
+	if (!NET_FEATURES) {
+		return false;
+	}
 	if (!release_valid || !begin(OTA_DOWNLOADING)) {
 		return false;
 	}

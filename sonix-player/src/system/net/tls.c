@@ -4,6 +4,7 @@
 
 #include "src/system/core/config.h"
 
+#include "src/system/core/features.h"
 #include "src/system/core/lang.h"
 
 #include <dlfcn.h>
@@ -234,6 +235,9 @@ static bool load_ca(SSL_CTX *ctx) {
 // store. Building the context per connection would re-parse the whole PEM
 // bundle for every station.
 static bool ensure_loaded(void) {
+	if (!NET_FEATURES) {
+		return false;
+	}
 	pthread_mutex_lock(&load_lock);
 	if (load_state != LOAD_UNTRIED) {
 		pthread_mutex_unlock(&load_lock);

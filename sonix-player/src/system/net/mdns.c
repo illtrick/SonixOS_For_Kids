@@ -11,6 +11,7 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include "src/system/core/features.h"
 
 // The group and port every mDNS responder on the network listens on.
 #define MDNS_GROUP "224.0.0.251"
@@ -432,6 +433,9 @@ static void *mdns_thread(void *unused) {
 // ---------------------------------------------------------------------------
 
 bool mdns_start(const char *name, uint16_t port) {
+	if (!NET_FEATURES) {
+		return false;
+	}
 	if (!name || !name[0]) {
 		return false;
 	}
