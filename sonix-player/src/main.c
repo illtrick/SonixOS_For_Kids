@@ -27,6 +27,7 @@
 #include "src/system/device/adb.h"
 #include "src/system/audio/alsa-controls.h"
 #include "src/system/parental/parental.h"
+#include "src/system/parental/cardguard.h"
 #include "src/system/parental/parentalfiles.h"
 #include "src/system/playback/sleeptimer.h"
 #include "src/system/audio/usbaudio.h"
@@ -2080,6 +2081,7 @@ int main(int argc, char **argv) {
 	system_start_services(&system_cfg, post_gui_popup, NULL);
 
 #ifndef HOST_BUILD
+	cardguard_add_root(storage_sd_root());
 	logging_attach_sd(storage_sd_root());
 	btlog_card_attach(storage_sd_root());
 	// Now that the log is on the card: whatever the kernel said about the
@@ -2129,6 +2131,7 @@ int main(int argc, char **argv) {
 	// Artwork thumbnails are kept on the card, next to the music, so that
 	// browsing a library only ever decodes each cover once -- the same trick
 	// the stock player uses with its own .hiby/.../cache folder.
+	cardguard_add_root(gui_cfg.sd_root_path);
 	cover_set_cache_dir(gui_cfg.sd_root_path);
 
 	// The shapes of tracks, for the player's alternative layout. The worker

@@ -192,11 +192,11 @@ void parental_gate_screen_dark(void) {
 	if (power_screen_is_on() || !gate_screen) {
 		return; // the other end: the panel is lighting up
 	}
-	if (action_opened) {
+	if (action_opened && confirm_is_open()) {
 		// The factory reset questions, which are behind the code as well.
-		action_opened = false;
 		confirm_close();
 	}
+	action_opened = false;
 	lock_everything(player_sheet_is_open() || quickpanel_is_open());
 }
 
@@ -216,6 +216,20 @@ static void step_back(void *unused) {
 static void watch_cb(lv_timer_t *timer) {
 	(void)timer;
 	bool on_gate = lv_screen_active() == gate_screen;
+	if (action_opened) {
+		// The question put up behind the code, on an ordinary page: gone when it
+		// is answered, or when nobody has answered it for a while.
+		if (confirm_is_open() && lv_display_get_inactive_time(NULL) > IDLE_LOCK_MS) {
+			confirm_close();
+		}
+		if (!confirm_is_open()) {
+			action_opened = false;
+			if (!on_gate && !is_protected(lv_screen_active())) {
+				lv_timer_pause(watch_timer);
+				return;
+			}
+		}
+	}
 	if (covered()) {
 		// Once: the pad, locked and empty, has nothing more to lose.
 		if (on_gate ? view != VIEW_PAD || mode != MODE_ASK || entry[0] : pass) {
@@ -268,7 +282,7 @@ static void unloaded_cb(lv_event_t *e) {
 			show_protected(protected_screens[i], false);
 		}
 	}
-	if (active != gate_screen && !is_protected(active)) {
+	if (active != gate_screen && !is_protected(active) && !action_opened) {
 		lv_timer_pause(watch_timer);
 	}
 }
@@ -305,6 +319,7 @@ static void let_in(void) {
 	if (!is_protected(lv_screen_active())) {
 		pass = false;
 		action_opened = true;
+		lv_timer_resume(watch_timer);
 	}
 }
 

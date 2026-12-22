@@ -229,7 +229,7 @@ static void apply_parental(void) {
 	if (sd_devboot_enabled() && !config_get_int(PARENTAL_SECTION, DEVBOOT_BY_PARENT, 0)) {
 		sd_devboot_set(false);
 	}
-	if ((adb_switched_on() || adb_is_running()) && !config_get_int(PARENTAL_SECTION, ADB_BY_PARENT, 0)) {
+	if ((adb_switched_on() || adb_is_running() || config_get_bool("system", "adb", false)) && !config_get_int(PARENTAL_SECTION, ADB_BY_PARENT, 0)) {
 		adb_set_enabled(false);
 	}
 }

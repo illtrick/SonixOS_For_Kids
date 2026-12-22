@@ -339,9 +339,22 @@ bool parental_set_code(const char *code, char recovery[PARENTAL_RECOVERY_LEN + 1
 	}
 	digits[PARENTAL_RECOVERY_LEN] = '\0';
 
+	char old_code[128], old_recovery[128];
+	snprintf(old_code, sizeof(old_code), "%s", config_get(SECTION, "code", ""));
+	snprintf(old_recovery, sizeof(old_recovery), "%s", config_get(SECTION, "recovery", ""));
+
 	store_code("code", salts[0], code);
 	store_code("recovery", salts[1], digits);
-	set_fails(0); // saves
+	set_fails(0);
+	// A full table drops what it is given and a full disk does not save it. A
+	// parent told that the code is changed has to have a code that works.
+	if (!stored_matches("code", code) || !stored_matches("recovery", digits) || !config_save()) {
+		fprintf(stderr, "parental: the code could not be stored, it is unchanged\n");
+		config_set(SECTION, "code", old_code);
+		config_set(SECTION, "recovery", old_recovery);
+		config_save();
+		return false;
+	}
 	memcpy(recovery, digits, sizeof(digits));
 	return true;
 }

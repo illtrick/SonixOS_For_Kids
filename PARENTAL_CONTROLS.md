@@ -37,7 +37,8 @@ shown only once.
 
 Whatever is off disappears from the player. Updates, factory reset and
 developer options always ask for the code. After five wrong codes the player
-waits a minute, then longer each time.
+waits a minute, then longer each time, up to an hour. Restarting starts the wait
+again.
 
 ## Forgotten code
 

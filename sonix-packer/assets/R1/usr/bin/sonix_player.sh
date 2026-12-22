@@ -19,7 +19,20 @@ fi
 # if flag is set, mount SD card, check for a file called sonix_player, copy it
 # out to the device storage, then launch that binary instead of the one that's
 # installed
+#
+# With the parental controls on (which they are until a parent turns them off)
+# the flag counts only if it was set behind the parent code.
+devboot_allowed() {
+    awk -F ' *= *' '
+        /^\[/ { in_parental = ($0 ~ /^\[parental\]/) }
+        in_parental && $1 == "active" && $2 + 0 == 0 { ok = 1 }
+        in_parental && $1 == "devboot_by_parent" && $2 + 0 == 1 { ok = 1 }
+        END { exit !ok }
+    ' /usr/data/device_config.ini 2>/dev/null
+}
+
 if [ -f /usr/data/copy-from-sd0 ] &&
+   devboot_allowed &&
    mount /dev/mmcblk0p1 /mnt/sd_0 &&
    [ -f /mnt/sd_0/sonix_player ] &&
    cp /mnt/sd_0/sonix_player /tmp/sonix_player &&

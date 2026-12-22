@@ -154,12 +154,18 @@ TARGET_CXXFLAGS = $(TARGET_CFLAGS) $(GB_CFLAGS)
 # Target only. On the host they ask for a static libstdc++ that most
 # distributions do not ship, and the link fails with "cannot find -lstdc++".
 GB_LDFLAGS = -static-libstdc++ -static-libgcc
+
+# Every file the player touches goes through src/system/parental/cardguard.c
+# first, so that a link on the card cannot lead into the player's own files.
+CARD_GUARD_COMMA := ,
+CARD_GUARD = $(foreach f,fopen fopen64 open open64 unlink remove rmdir rename mkdir,-Wl$(CARD_GUARD_COMMA)--wrap=$(f))
+
 HOST_LDFLAGS = $(shell sdl2-config --libs) -lpthread -lm -ldl -lasound $(shell pkg-config --libs freetype2) \
 			   $(shell pkg-config --libs opusfile wavpack)
 #
 # --gc-sections: the other half of -ffunction-sections (see TARGET_CFLAGS).
 TARGET_LDFLAGS = $(FREETYPE_PREFIX)/lib/libfreetype.a $(AUDIO_LIBS) -lpthread -lm -ldl -lasound \
-				 $(GB_LDFLAGS) -Wl,--gc-sections
+				 $(GB_LDFLAGS) -Wl,--gc-sections $(CARD_GUARD)
 
 # FreeType for the target, built static: the rootfs has no libfreetype.so. The
 # host uses the system one. The device's fonts are plain OTF/TTF, so zlib,
@@ -240,7 +246,7 @@ all: host compile_commands.json
 host: $(HOST_BIN) compile_commands.json
 
 $(HOST_BIN): $(HOST_OBJS)
-	$(HOST_LD) -o $@ $(HOST_OBJS) $(HOST_LDFLAGS)
+	$(HOST_LD) -o $@ $(HOST_OBJS) $(HOST_LDFLAGS) $(CARD_GUARD)
 	@echo "Host build complete: Run './$(HOST_BIN)' to start the simulator."
 
 # The key that opens streaming-keys.bin (src/system/streaming/streamkeys.h),
@@ -407,6 +413,14 @@ test-parental:
 	$(CC) -Wall -Wextra -I. -o build_host/parental_test tests/parental_test.c src/system/parental/parental.c \
 		src/system/core/config.c src/system/core/sha256.c
 	./build_host/parental_test
+
+# The links on a card, with the flags the player is linked with.
+.PHONY: test-cardguard
+test-cardguard:
+	@mkdir -p build_host
+	$(CC) -Wall -Wextra -I. -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -o build_host/cardguard_test tests/cardguard_test.c \
+		src/system/parental/cardguard.c $(CARD_GUARD)
+	./build_host/cardguard_test
 
 clean:
 	rm -rf build_host build_target build_gen $(HOST_BIN) $(TARGET_BIN) $(TARGET_DEBUG_BIN) $(LAUNCH_BIN) compile_commands.json compile_flags.txt

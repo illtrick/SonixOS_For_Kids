@@ -27,6 +27,8 @@ static void *pending_user;
 
 static void refresh_theme(void);
 
+bool confirm_is_open(void) { return veil && !lv_obj_is_hidden(veil); }
+
 void confirm_close(void) {
 	if (veil) {
 		lv_obj_set_hidden(veil, true);
