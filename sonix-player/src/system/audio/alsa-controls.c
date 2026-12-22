@@ -7,6 +7,7 @@
 #include "src/system/audio/usbaudio.h"
 #include "src/system/core/utils.h"
 #include "src/system/device/sysinfo.h"
+#include "src/system/parental/parental.h"
 
 #include <alsa/asoundlib.h>
 #include <pthread.h>
@@ -206,7 +207,10 @@ static long percent_to_raw(int percent) {
 	if (percent > 100) {
 		percent = 100;
 	}
-	return high_gain ? HIBY_HW_HDB[percent] : HIBY_HW_MDB[percent];
+	// Low while the parental controls keep the gain away, whatever the switch
+	// was left at: the switch is not touched, so it is back when they let go.
+	bool high = high_gain && parental_allowed(PARENTAL_LINEOUT_GAIN);
+	return high ? HIBY_HW_HDB[percent] : HIBY_HW_MDB[percent];
 }
 
 long alsa_volume_gain_db100(int percent) {
@@ -525,6 +529,11 @@ static long with_dsd_gain(long raw) {
 		return raw;
 	}
 
+	// Up to 6 dB over the volume limit, so it goes with the gain switch.
+	if (!parental_allowed(PARENTAL_LINEOUT_GAIN)) {
+		return raw;
+	}
+
 	// Index 0 of both curves is 255, and the note over them says what that is:
 	// an explicit mute rather than a point on the scale. Taking twelve levels
 	// off it would leave 243 -- inaudible, but no longer the mute the user
@@ -549,12 +558,14 @@ static long with_dsd_gain(long raw) {
 	return raw;
 }
 
+static int wired_percent(int percent);
+
 // The two channel controls, from the index in force. Its own function because
 // three things reach it: a volume change, a gain change, and entering or
 // leaving DoP -- and that last one runs on the playback thread, which has no
 // business touching the USB device, the software volume or Bluetooth.
 static void write_dac_attenuation(void) {
-	current_volume = with_dsd_gain(percent_to_raw(current_percent));
+	current_volume = with_dsd_gain(percent_to_raw(wired_percent(current_percent)));
 	alsa_set_control("Right Playback Volume", current_volume);
 	alsa_set_control("Left Playback Volume", current_volume);
 }
@@ -893,10 +904,21 @@ static void limit_load(void) {
 // outputs it does not cover.
 static int limit_ceiling(volume_output_t out) {
 	limit_load();
-	if (!limit_on || !output_in_range(out) || !LIMIT_KEYS[out]) {
+	if (!output_in_range(out) || !LIMIT_KEYS[out]) {
 		return 100;
 	}
-	return limit_level[out];
+	int own = limit_on ? limit_level[out] : 100;
+	int parental = parental_volume_ceiling();
+	return parental < own ? parental : own;
+}
+
+// What the wired outputs are set to for the index in force. The same
+// number, except while the sound goes over the air: that level is not limited,
+// and the headphones dropping out must not leave it on the socket until the
+// profiles are swapped.
+static int wired_percent(int percent) {
+	int ceiling = parental_volume_ceiling();
+	return profile_out == VOLUME_OUTPUT_BLUETOOTH && percent > ceiling ? ceiling : percent;
 }
 
 bool volume_limit_enabled(void) {
@@ -1068,7 +1090,7 @@ static void apply_volume_hw(int percent) {
 	// on the samples themselves before they are handed to it. Which of the two
 	// answers is in force is decided in swvolume.c; this call only says what
 	// the index is now.
-	swvolume_set_index(percent);
+	swvolume_set_index(wired_percent(percent));
 
 	// The DAC's attenuation does nothing to a stream that is being encoded
 	// and sent over the air, so connected headphones are told separately over
@@ -1141,6 +1163,11 @@ void lineout_set(bool on) {
 	}
 
 	if (on) {
+		// The fixed level is the full one, past any limit.
+		if (!parental_allowed(PARENTAL_LINEOUT_GAIN)) {
+			return;
+		}
+
 		// Sound going out over the air has no jack to drive, and the level the
 		// mode forces would be sent to the headphones as an absolute volume.
 		if (volume_profile_is_bluetooth()) {
@@ -1216,6 +1243,30 @@ void set_high_gain(int enabled) {
 }
 
 int get_high_gain(void) { return high_gain; }
+
+void volume_parental_changed(void) {
+	static int applied_ceiling = -1; // nothing yet: the first call always applies
+	static bool applied_gain;
+
+	int ceiling = parental_volume_ceiling();
+	bool gain = parental_allowed(PARENTAL_LINEOUT_GAIN);
+	if (ceiling == applied_ceiling && gain == applied_gain) {
+		return;
+	}
+	applied_ceiling = ceiling;
+	applied_gain = gain;
+
+	if (!gain) {
+		lineout_set(false);
+	}
+	limit_enforce(VOLUME_OUTPUT_PHONES);
+	limit_enforce(VOLUME_OUTPUT_BALANCED);
+	limit_enforce(VOLUME_OUTPUT_USB);
+	// Written again even where the index has not moved: the gain table may have,
+	// and over Bluetooth the sockets have a ceiling of their own. The levels
+	// are saved by the poll that saves them after a volume key.
+	apply_volume_hw(lineout_on ? LINEOUT_VOLUME_INDEX : current_percent);
+}
 
 
 // Which jack is occupied right now: reads the same switch nodes the output

@@ -36,9 +36,11 @@
 #include "src/system/bluetooth/bluetooth.h"
 #include "src/system/core/config.h"
 #include "src/system/playback/device_state.h"
+#include "src/system/core/features.h"
 #include "src/system/core/lang.h"
 #include "src/system/library/library.h"
 #include "src/system/audio/eq.h"
+#include "src/system/parental/parental.h"
 #include "src/system/playback/playlist.h"
 #include "src/system/playback/sleeptimer.h"
 #include "src/system/device/power.h"
@@ -152,6 +154,35 @@ static const char *const button_tag[QP_BTN_COUNT] = {
 	[QP_BTN_WIFI_TRANSFER] = "wifitransfer_title",
 	[QP_BTN_GAPLESS] = "musicsettings_gapless_playback",
 };
+
+// Whether the panel and its settings page may show this button at all: not when
+// the parental controls have taken what it switches, nor when this build does
+// not have it. Such a button keeps its place in the saved order, so it is back
+// where it was when it returns.
+static bool button_offered(int which) {
+	switch (which) {
+	case QP_BTN_BLUETOOTH:
+		return parental_allowed(PARENTAL_BLUETOOTH);
+	case QP_BTN_MSEB:
+	case QP_BTN_EQ:
+	case QP_BTN_PEQ:
+		return parental_allowed(PARENTAL_SOUND_EFFECTS);
+	case QP_BTN_GAIN:
+	case QP_BTN_LINEOUT:
+		return parental_allowed(PARENTAL_LINEOUT_GAIN);
+	case QP_BTN_SLEEP_AUDIOBOOK:
+		return parental_allowed(PARENTAL_AUDIOBOOKS);
+	case QP_BTN_WIFI:
+	case QP_BTN_AIRPLAY:
+	case QP_BTN_SONIXLINK:
+	case QP_BTN_DLNA:
+	case QP_BTN_SLEEP_PODCAST:
+	case QP_BTN_WIFI_TRANSFER:
+		return NET_FEATURES;
+	default:
+		return which >= 0 && which < QP_BTN_COUNT;
+	}
+}
 
 static uint8_t slots[QP_SLOT_COUNT];  // the grid, QP_BTN_NONE where it is empty
 static uint8_t hidden[QP_BTN_COUNT]; // the buttons that are not in the grid
@@ -1195,6 +1226,10 @@ static void order_apply(void) {
 		if (!btn) {
 			continue;
 		}
+		if (!button_offered(slots[i])) {
+			lv_obj_set_hidden(btn, true);
+			continue;
+		}
 		bool first = at < QP_SLOT_VISIBLE;
 		lv_obj_t *home = first ? quick_row : extra_row;
 		if (lv_obj_get_parent(btn) != home) {
@@ -1230,17 +1265,48 @@ static void order_apply(void) {
 	expand_to(0, false);
 }
 
+// How many of the `n` buttons in `list` are offered.
+static int offered_count(const uint8_t *list, int n) {
+	int count = 0;
+	for (int i = 0; i < n; i++) {
+		count += list[i] < QP_BTN_COUNT && button_offered(list[i]);
+	}
+	return count;
+}
+
+// Where in `list` the `position`th offered button is, counting from zero. Past
+// the last one: right behind it, or the end of a list that offers none.
+static int offered_at(const uint8_t *list, int n, int position) {
+	int behind = n;
+	for (int i = 0; i < n; i++) {
+		if (list[i] >= QP_BTN_COUNT || !button_offered(list[i])) {
+			continue;
+		}
+		if (position-- <= 0) {
+			return i;
+		}
+		behind = i + 1;
+	}
+	return behind;
+}
+
+void quickpanel_parental_changed(void) {
+	order_load();
+	order_apply();
+	refresh_audio_buttons();
+}
+
 int quickpanel_hidden_count(void) {
 	order_load();
-	return hidden_n;
+	return offered_count(hidden, hidden_n);
 }
 
 quickpanel_button_t quickpanel_hidden_at(int position) {
 	order_load();
-	if (position < 0 || position >= hidden_n) {
+	if (position < 0 || position >= quickpanel_hidden_count()) {
 		return QP_BTN_NONE;
 	}
-	return (quickpanel_button_t)hidden[position];
+	return (quickpanel_button_t)hidden[offered_at(hidden, hidden_n, position)];
 }
 
 // Takes `button` out of the list of the ones left out. A handful of bytes, so a
@@ -1263,21 +1329,15 @@ static void layout_changed(void) {
 
 int quickpanel_in_use_count(void) {
 	order_load();
-	int n = 0;
-	for (int i = 0; i < QP_SLOT_COUNT; i++) {
-		n += slots[i] < QP_BTN_COUNT;
-	}
-	return n;
+	return offered_count(slots, QP_SLOT_COUNT);
 }
 
 quickpanel_button_t quickpanel_in_use_at(int position) {
 	order_load();
-	for (int i = 0; i < QP_SLOT_COUNT; i++) {
-		if (slots[i] < QP_BTN_COUNT && position-- == 0) {
-			return (quickpanel_button_t)slots[i];
-		}
+	if (position < 0 || position >= quickpanel_in_use_count()) {
+		return QP_BTN_NONE;
 	}
-	return QP_BTN_NONE;
+	return (quickpanel_button_t)slots[offered_at(slots, QP_SLOT_COUNT, position)];
 }
 
 // The buttons in the panel without `button`, in order and with no gaps.
@@ -1312,12 +1372,7 @@ void quickpanel_move_in_use(quickpanel_button_t button, int position) {
 	int n = in_use_without(button, list);
 	hidden_remove(button);
 
-	if (position < 0) {
-		position = 0;
-	}
-	if (position > n) {
-		position = n;
-	}
+	position = offered_at(list, n, position);
 	memmove(&list[position + 1], &list[position], (size_t)(n - position));
 	list[position] = (uint8_t)button;
 	n++;
@@ -1343,7 +1398,7 @@ void quickpanel_move_hidden(quickpanel_button_t button, int position) {
 		slots[i] = i < n ? list[i] : QP_BTN_NONE;
 	}
 	hidden_remove(button);
-	hidden_insert(button, position);
+	hidden_insert(button, offered_at(hidden, hidden_n, position));
 	layout_changed();
 }
 

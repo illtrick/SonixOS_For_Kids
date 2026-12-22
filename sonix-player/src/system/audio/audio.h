@@ -132,6 +132,9 @@ void audio_resume();
 
 void audio_stop();
 
+// After audio_stop(): the file it was playing is no longer the current one.
+void audio_forget_file(void);
+
 audio_status_t audio_get_status(void);
 
 // Returns true exactly once if the current track reached its end on its own

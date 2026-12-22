@@ -7,6 +7,7 @@
 #include "src/system/core/config.h"
 #include "src/system/core/lang.h"
 #include "src/system/core/utils.h"
+#include "src/system/parental/parental.h"
 
 #include <alsa/asoundlib.h>
 #include <pthread.h>
@@ -661,7 +662,7 @@ bool btreceiver_start(void) {
 	}
 	pthread_mutex_unlock(&lock);
 
-	if (!btreceiver_available()) {
+	if (!btreceiver_available() || !parental_allowed(PARENTAL_BLUETOOTH)) {
 		return false;
 	}
 
