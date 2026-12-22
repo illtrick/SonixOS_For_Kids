@@ -58,6 +58,10 @@ endif
 #                               or offset wider than 32 bits, which an exFAT
 #                               card produces routinely.
 CFLAGS = -O3 -g -Wall -MMD -MP -D_FILE_OFFSET_BITS=64 -I. -I$(LVGL_DIR) -DLV_CONF_INCLUDE_SIMPLE=1 -DGB_CORE=1
+
+# SonixOS For Kids: NET=1 puts Wi-Fi and streaming back (src/system/core/features.h).
+NET ?= 0
+CFLAGS += -DNET_FEATURES=$(NET)
 # On the host the audio libraries are the system ones (libopusfile-dev,
 # libwavpack-dev); on the target they are the ones this Makefile builds below.
 # opusfile.h includes <opus_multistream.h> unprefixed, so the opus/ directory
@@ -395,6 +399,14 @@ build_target/lvgl/%.o: $(LVGL_DIR)/%.c $(TARGET_FLAGS_STAMP)
 # For the Zed/clangd LSP: autofill and hover popups.
 compile_commands.json:
 	@python3 generate_compile_commands.py
+
+# The parental rules on their own, with no display and no device.
+.PHONY: test-parental
+test-parental:
+	@mkdir -p build_host
+	$(CC) -Wall -Wextra -I. -o build_host/parental_test tests/parental_test.c src/system/parental/parental.c \
+		src/system/core/config.c src/system/core/sha256.c
+	./build_host/parental_test
 
 clean:
 	rm -rf build_host build_target build_gen $(HOST_BIN) $(TARGET_BIN) $(TARGET_DEBUG_BIN) $(LAUNCH_BIN) compile_commands.json compile_flags.txt
