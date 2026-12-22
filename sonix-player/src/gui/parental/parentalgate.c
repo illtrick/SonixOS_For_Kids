@@ -43,6 +43,10 @@
 // stays on -- for this long, and not for a player left on a table.
 #define RECOVERY_HOLD_MS (5 * 60 * 1000)
 
+// An open page nobody has touched for this long locks by itself, for a player
+// whose screen is set never to go off.
+#define IDLE_LOCK_MS (2 * 60 * 1000)
+
 // Set while a recovery code has been made and nobody has said they wrote it
 // down. See finish_code().
 #define SECTION "parental"
@@ -218,6 +222,12 @@ static void watch_cb(lv_timer_t *timer) {
 			lock_everything(true);
 		}
 		return;
+	}
+	if (on_gate ? view == VIEW_CONTROLS : pass) {
+		if (lv_display_get_inactive_time(NULL) > IDLE_LOCK_MS) {
+			lock_everything(false);
+			return;
+		}
 	}
 	if (!on_gate) {
 		step_back(NULL);

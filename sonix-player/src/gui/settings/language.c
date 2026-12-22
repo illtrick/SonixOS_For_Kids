@@ -1,6 +1,7 @@
 #include "language.h"
 
 #include "src/gui/fonts/fonts.h"
+#include "src/gui/parental/parentalnotice.h"
 #include "src/gui/shell/icons.h"
 #include "src/gui/shell/keyboard.h"
 #include "src/gui/shell/setupwifi.h"
@@ -162,6 +163,8 @@ static void confirm_cb(lv_event_t *e) {
 	// network can tell it.
 	if (timeset_needed()) {
 		setupwifi_show();
+	} else {
+		parentalnotice_show();
 	}
 }
 
