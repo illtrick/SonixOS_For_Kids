@@ -10,6 +10,8 @@ without Wi-Fi, streaming or updates over the internet.
 <img src="../screenshots/kids/limit.png" width="220" alt="The volume limit, set to 80%">
 </p>
 
+**[Download the firmware (r1.upt)](https://github.com/illtrick/SonixOS_For_Kids/raw/download/r1.upt)** · [Install](#install) · [Set it up](#set-it-up)
+
 ## The goal
 
 A music player you can hand to a child: their music, audiobooks and books, and
@@ -50,14 +52,15 @@ You need:
 
 - a HiBy R1, charged **above 30%**;
 - a FAT32 microSD card;
-- the firmware file, `r1.upt`. **There is no ready-made download yet**: for now
-  you [build it yourself](#build-it-yourself);
+- the firmware file, **[r1.upt](https://github.com/illtrick/SonixOS_For_Kids/raw/download/r1.upt)** (43 MB). The
+  [download page](https://github.com/illtrick/SonixOS_For_Kids/tree/download) has
+  its checksum;
 - HiBy's own R1 firmware, from HiBy's website, saved on your computer in case
   you want to go back.
 
 ## Install
 
-1. Copy `r1.upt` to the root of the microSD card, not into a folder.
+1. [Download r1.upt](https://github.com/illtrick/SonixOS_For_Kids/raw/download/r1.upt) and copy it to the root of the microSD card, not into a folder.
 2. Put the card in the player and start the update:
    - **from HiBy's firmware**: use its firmware update from the card;
    - **from Sonix Player**: Settings > System > Update firmware > From SD card;
@@ -145,12 +148,13 @@ the card.
 
 ## Build it yourself
 
-You need Linux, or a Linux virtual machine. The
+You don't have to: the [download](#before-you-start) is ready to install. If you
+would rather build your own, you need Linux, or a Linux virtual machine. The
 [original README](../README.md#building-for-the-device) lists the tools to
 install and explains each step.
 
 ```bash
-git clone https://github.com/illtrick/SonixOS_For_Kids.git
+git clone --single-branch https://github.com/illtrick/SonixOS_For_Kids.git
 cd SonixOS_For_Kids/sonix-player
 make target
 cp sonix_player sonix_launch ../sonix-packer/
