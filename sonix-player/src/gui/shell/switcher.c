@@ -18,6 +18,7 @@
 #include "src/gui/shell/theme.h"
 #include "src/gui/shell/topbar.h"
 #include "src/gui/nowplaying/trackmenu.h"
+#include "src/gui/parental/parentalhooks.h"
 
 // Diameter of the round back button. Small enough to stay out of the way of
 // the artwork, big enough to still be a comfortable touch target.
@@ -132,6 +133,30 @@ void switch_screen_return_to(lv_obj_t *target_screen) {
 static lv_obj_t *player_return_screen;
 
 void switcher_set_player_return(lv_obj_t *screen) { player_return_screen = screen; }
+
+void switcher_drop_blocked(void) {
+	// Everything from the first blocked page on: what came after it was opened
+	// from it, the page on screen included.
+	bool leave = !parentalhooks_screen_allowed(lv_screen_active());
+	for (int i = 0; i < screen_history_len; i++) {
+		if (!parentalhooks_screen_allowed(screen_history[i])) {
+			screen_history_len = i;
+			leave = true;
+			break;
+		}
+	}
+	if (player_return_screen && !parentalhooks_screen_allowed(player_return_screen)) {
+		player_return_screen = NULL;
+	}
+	if (leave) {
+		// The player goes first: closing it puts the page under it back.
+		if (player_sheet_is_open()) {
+			player_sheet_close(false);
+		}
+		lv_obj_t *previous = history_pop();
+		load_screen(previous ? previous : main_menu_screen);
+	}
+}
 
 static bool back_goes_to_player(void) {
 	return player_return_screen && lv_screen_active() == player_return_screen;
@@ -456,6 +481,11 @@ void switch_screen(lv_obj_t *target_screen) {
 		return;
 	}
 
+	// Behind every tile, button and row that is taken away with the feature.
+	if (!parentalhooks_screen_allowed(target_screen)) {
+		return;
+	}
+
 	lv_obj_t *current = lv_screen_active();
 
 	if (target_screen == main_menu_screen) {
@@ -492,6 +522,12 @@ static bool page_has_no_chevron(lv_obj_t *screen) {
 }
 
 static void load_screen(lv_obj_t *target_screen) {
+	// A way back to a page that has been taken away since.
+	if (!parentalhooks_screen_allowed(target_screen)) {
+		screen_history_len = 0;
+		target_screen = main_menu_screen;
+	}
+
 	// Every page keeps the status bar. The player is not a page -- it slides
 	// over the top of one -- so nothing here has to make room for it.
 	topbar_set_hidden(false);

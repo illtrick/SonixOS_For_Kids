@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "src/gui/library/browser.h"
+#include "src/gui/parental/parentalhooks.h"
 #include "src/gui/nowplaying/coverflow.h"
 #include "src/gui/settings/ccsettings.h"
 #include "src/gui/nowplaying/chapters.h"
@@ -60,6 +61,7 @@
 #include "src/gui/settings/powersettings.h"
 #include "src/gui/shell/powermenu.h"
 #include "src/gui/shell/quickpanel.h"
+#include "src/gui/parental/parentalgate.h"
 #include "src/gui/bluetooth/btreceiverpage.h"
 #include "src/gui/audio/dacpage.h"
 #include "src/gui/audio/metronomepage.h"
@@ -576,6 +578,12 @@ static void power_menu_async_cb(void *unused) {
 
 void gui_notify_power_menu(void) { gui_post(power_menu_async_cb, NULL); }
 
+// Both ends of a screen-off (power_set_wake_hook). The parents' pages lock
+// here, before the next frame is drawn, so the wake never opens on one.
+static bool screen_hook(void) {
+	parental_gate_screen_dark();
+	return screensaver_prepare();
+}
 
 void gui_init(gui_config_t *cfg) {
 	// Colours first: every screen below styles itself from the active palette.
@@ -706,6 +714,7 @@ void gui_init(gui_config_t *cfg) {
 	remap_init(cfg);
 	ccsettings_init(cfg);
 	kblayoutpage_init(cfg); // the keyboard-language row on the same page
+	parental_gate_init(cfg); // the code page, which the rows below open
 	settings_init(cfg);
 	devoptions_init(cfg);
 	processespage_init(cfg); // the processes page the devoptions entry opens
@@ -769,6 +778,7 @@ void gui_init(gui_config_t *cfg) {
 	}
 
 	quickpanel_init(cfg); // above the pages, under the popover/power menu
+	parentalhooks_init(); // after every page it takes away and brings back
 	popover_init(); // last: its veil must sit above the other top-layer chrome
 	powersettings_init(cfg);
 	confirm_init(cfg);
@@ -779,7 +789,7 @@ void gui_init(gui_config_t *cfg) {
 	// on it rather than on the page) and when it lights up again; and the
 	// player tells it to let go of the artwork before freeing it, because a
 	// track can change while the screensaver sits behind a blanked panel.
-	power_set_wake_hook(screensaver_prepare);
+	power_set_wake_hook(screen_hook);
 	player_set_cover_release_cb(screensaver_release_artwork);
 
 	// The notice card: the interface's card style, wrapping, and only as tall

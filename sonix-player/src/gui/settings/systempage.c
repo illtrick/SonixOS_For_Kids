@@ -7,8 +7,10 @@
 #include "lvgl/lvgl.h"
 
 #include "src/gui/shell/confirm.h"
+#include "src/gui/shell/icons.h"
 #include "src/gui/shell/easteregg.h"
 #include "src/gui/fonts/fonts.h"
+#include "src/gui/parental/parentalgate.h"
 #include "src/gui/settings/fwupdate.h"
 #include "src/gui/settings/settings.h"
 #include "src/gui/shell/settingsrow.h"
@@ -21,6 +23,7 @@
 #include "src/system/device/power.h"
 #include "src/system/device/sysinfo.h"
 #include "src/system/device/system.h"
+#include "src/system/parental/parental.h"
 
 lv_obj_t *systempage_screen;
 lv_obj_t *sysinfo_screen;
@@ -39,9 +42,7 @@ lv_obj_t *sysinfo_screen;
 
 #define FIRMWARE_MIN_BATTERY_PERCENT 30
 
-static void firmware_clicked_cb(lv_event_t *e) {
-	(void)e;
-
+static void firmware_open(void) {
 	// Charge check first, like the stock player: an update that loses power
 	// halfway leaves the device in recovery with a half-written kernel, the one
 	// failure here that cannot be undone from the UI. An unreadable level must
@@ -62,6 +63,11 @@ static void firmware_clicked_cb(lv_event_t *e) {
 	}
 
 	fwupdate_show();
+}
+
+static void firmware_clicked_cb(lv_event_t *e) {
+	(void)e;
+	parental_gate("system_update_firmware", firmware_open);
 }
 
 // ---------------------------------------------------------------------------
@@ -85,10 +91,11 @@ static void factory_first_confirmed(void *user) {
 				 "system_reset_2", factory_second_confirmed, NULL);
 }
 
+static void factory_open(void) { confirm_show("system_factory_reset", "system_reset_confirm", "system_continue", factory_first_confirmed, NULL); }
+
 static void factory_clicked_cb(lv_event_t *e) {
 	(void)e;
-	confirm_show("system_factory_reset", "system_reset_confirm",
-				 "system_continue", factory_first_confirmed, NULL);
+	parental_gate("system_factory_reset", factory_open);
 }
 
 // ---------------------------------------------------------------------------
@@ -157,6 +164,13 @@ static int build_taps;
 
 bool systempage_devoptions_unlocked(void) { return config_get_int("system", "devoptions_unlocked", 0) != 0; }
 
+static void devoptions_unlock(void) {
+	config_set_int("system", "devoptions_unlocked", 1);
+	config_save();
+	settings_refresh_devoptions();
+	gui_notify_popup("system_devoptions_on");
+}
+
 static void build_tapped_cb(lv_event_t *e) {
 	(void)e;
 
@@ -177,12 +191,8 @@ static void build_tapped_cb(lv_event_t *e) {
 		return;
 	}
 
-	config_set_int("system", "devoptions_unlocked", 1);
-	config_save();
 	build_taps = 0;
-
-	settings_refresh_devoptions();
-	gui_notify_popup("system_devoptions_on");
+	parental_gate("developer_options", devoptions_unlock);
 }
 
 // ---------------------------------------------------------------------------
@@ -291,6 +301,27 @@ static void build_sysinfo_page(gui_config_t *cfg) {
 	theme_register_refresh(refresh_theme);
 }
 
+// The padlock on the two rows that ask for the parents' code, there only while
+// they do.
+static lv_obj_t *lock_icons[2];
+
+static void refresh_locks(void) {
+	for (int i = 0; i < 2; i++) {
+		if (lock_icons[i]) {
+			lv_obj_set_hidden(lock_icons[i], !parental_active());
+			lv_obj_set_style_image_recolor(lock_icons[i], theme()->text_secondary, 0);
+		}
+	}
+}
+
+static lv_obj_t *add_lock(lv_obj_t *row) {
+	lv_obj_t *lock = lv_image_create(row);
+	lv_image_set_src(lock, &icon_parental_lock);
+	lv_obj_set_style_image_recolor_opa(lock, LV_OPA_COVER, 0);
+	lv_obj_align(lock, LV_ALIGN_RIGHT_MID, 0, 0);
+	return lock;
+}
+
 void systempage_init(gui_config_t *cfg) {
 	// system-info.json was read at startup, before the display: the simulator
 	// sizes its window from the model named in it.
@@ -300,8 +331,11 @@ void systempage_init(gui_config_t *cfg) {
 
 	settingsrow_add(container, "system_about", NULL, switch_screen_cb, sysinfo_screen);
 	// Actions, not pages: settingsrow_action leaves off the chevron.
-	settingsrow_action(container, "system_update_firmware", firmware_clicked_cb, NULL);
-	settingsrow_action(container, "system_factory_reset", factory_clicked_cb, NULL);
+	lock_icons[0] = add_lock(settingsrow_action(container, "system_update_firmware", firmware_clicked_cb, NULL));
+	lock_icons[1] = add_lock(settingsrow_action(container, "system_factory_reset", factory_clicked_cb, NULL));
+	refresh_locks();
+	parental_on_change(refresh_locks);
+	theme_register_refresh(refresh_locks);
 
 	switcher_attach_back_gesture(systempage_screen);
 }

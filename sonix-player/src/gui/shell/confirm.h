@@ -23,5 +23,6 @@ void confirm_show(const char *title, const char *message, const char *ok_label, 
 void confirm_notice(const char *title, const char *message);
 
 void confirm_close(void);
+bool confirm_is_open(void);
 
 #endif /* CONFIRM_H */

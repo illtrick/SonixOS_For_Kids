@@ -201,6 +201,13 @@ This is everything Sonix Player can do today, on both the **R1** and the **R3 Pr
 - **LED** - on or off, and off in standby.
 - **Power menu** - slide to power off or restart.
 
+## Parental controls
+
+- **Off until you turn them on** - in Settings, Parental controls. You choose a 4-digit code first, and get a recovery code to write down.
+- **What can be used** - separate switches for games, the file manager, audiobooks, books, Bluetooth, USB DAC, the metronome, sound effects, line out and gain, Wi-Fi and streaming. What is off disappears from the menus.
+- **Volume limit** - the loudest the headphones and USB can go. It does not apply to Bluetooth.
+- **The code is asked for** to change these settings, to update the firmware and for a factory reset.
+
 ## System
 
 - **Date and time** - automatic over Wi-Fi (the time zone is found by itself) or set by hand, with 24-hour or AM/PM clock and daylight saving time.

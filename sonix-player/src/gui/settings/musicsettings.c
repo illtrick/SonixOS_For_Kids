@@ -38,6 +38,7 @@
 #include "src/system/core/lang.h"
 #include "src/system/library/library.h"
 #include "src/system/library/metadata.h"
+#include "src/system/parental/parental.h"
 
 lv_obj_t *musicsettings_screen;
 
@@ -1101,6 +1102,7 @@ static lv_obj_t *keep_articles_switch;
 static lv_obj_t *detect_changes_switch;
 static lv_obj_t *nowplaying_screen;
 static lv_obj_t *allow_delete_switch;
+static lv_obj_t *allow_delete_note;
 static lv_obj_t *library_screen;
 static lv_obj_t *album_view_switch;
 static lv_obj_t *album_head_switch;
@@ -1557,7 +1559,7 @@ static void build_library_page(gui_config_t *cfg) {
 	// from the card and from the library. Off by default: it is the one
 	// button on these lists that cannot be undone.
 	settingsrow_toggle(container, "musicsettings_allow_delete", &allow_delete_switch, allow_delete_cb);
-	option_note(container, "musicsettings_allow_delete_note");
+	allow_delete_note = option_note(container, "musicsettings_allow_delete_note");
 	if (medialist_allow_delete()) {
 		lv_obj_add_state(allow_delete_switch, LV_STATE_CHECKED);
 	}
@@ -1893,6 +1895,31 @@ static void bit_perfect_toggle_cb(lv_event_t *e) {
 	bit_perfect_paint();
 }
 
+static lv_obj_t *vlimit_heading, *gain_row, *dsd_row;
+
+void musicsettings_parental_changed(void) {
+	bool effects = parental_allowed(PARENTAL_SOUND_EFFECTS);
+	lv_obj_set_hidden(eq_row, !effects);
+	lv_obj_set_hidden(peq_row, !effects);
+	lv_obj_set_hidden(mseb_row, !effects);
+
+	// The DSD page holds nothing but a gain, and one that goes past the limit.
+	bool gain = parental_allowed(PARENTAL_LINEOUT_GAIN);
+	lv_obj_set_hidden(gain_row, !gain);
+	lv_obj_set_hidden(dsd_row, !gain);
+
+	// Deleting tracks goes with the file manager, which is where a parent is told
+	// that files can be deleted.
+	bool files = parental_allowed(PARENTAL_FILES);
+	lv_obj_set_hidden(lv_obj_get_parent(allow_delete_switch), !files);
+	lv_obj_set_hidden(allow_delete_note, !files);
+
+	// The parent's limit takes the place of this one, which goes on holding
+	// where it is the lower of the two.
+	lv_obj_set_hidden(vlimit_heading, parental_active());
+	lv_obj_set_hidden(vlimit_row, parental_active());
+}
+
 static void musicsettings_loaded_cb(lv_event_t *e) {
 	(void)e;
 	rg_refresh();
@@ -1969,13 +1996,13 @@ void musicsettings_init(gui_config_t *cfg) {
 	build_balance_page(cfg);
 	balance_row = settingsrow_add(container, "musicsettings_balance_mono", NULL, switch_screen_cb, balance_screen);
 
-	settingsrow_heading(container, "musicsettings_section_volume");
+	vlimit_heading = settingsrow_heading(container, "musicsettings_section_volume");
 	build_volume_limit_page(cfg);
 	vlimit_row = settingsrow_add(container, "musicsettings_volume_limit", NULL, switch_screen_cb, vlimit_screen);
 
 	settingsrow_heading(container, "musicsettings_section_dac");
 	// The gain step: off = low gain (the stock default), on = +6 dB.
-	settingsrow_toggle(container, "musicsettings_high_gain", &gain_switch, gain_toggle_cb);
+	gain_row = settingsrow_toggle(container, "musicsettings_high_gain", &gain_switch, gain_toggle_cb);
 	if (config_get_int("audio", "high_gain", 0)) {
 		lv_obj_add_state(gain_switch, LV_STATE_CHECKED);
 	}
@@ -1999,7 +2026,7 @@ void musicsettings_init(gui_config_t *cfg) {
 	}
 
 	build_dsd_page(cfg);
-	settingsrow_add(container, "musicsettings_dsd", NULL, switch_screen_cb, dsd_screen);
+	dsd_row = settingsrow_add(container, "musicsettings_dsd", NULL, switch_screen_cb, dsd_screen);
 
 	theme_register_refresh(rg_refresh);
 	theme_register_refresh(dsd_gain_refresh);
@@ -2024,4 +2051,6 @@ void musicsettings_init(gui_config_t *cfg) {
 	// short between switching and writing it down.
 	bit_perfect_hold(bit_perfect_on);
 	bit_perfect_paint();
+
+	musicsettings_parental_changed();
 }

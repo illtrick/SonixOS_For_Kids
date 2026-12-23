@@ -13,4 +13,11 @@ extern lv_obj_t *wireless_screen;
 
 void wireless_init(gui_config_t *cfg);
 
+// False when the parental controls have taken every tile: then the main menu
+// has no tile for this page either.
+bool wireless_has_tiles(void);
+
+// Puts the tiles up again after a change of the parental controls.
+void wireless_refresh(void);
+
 #endif /* WIRELESS_H */
