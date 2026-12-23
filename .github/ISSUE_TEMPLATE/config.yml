@@ -1,5 +1,8 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: Feature list
-    url: https://github.com/Tartarus6/sonix-player/blob/main/FEATURES.md
-    about: Everything Sonix Player can do today. If something is not in this list, it is a feature request, not a bug.
+  - name: Install and setup help
+    url: https://github.com/illtrick/SonixOS_For_Kids#readme
+    about: How to install SonixOS For Kids, set it up, and get back in if you forget the code.
+  - name: The original SonixOS
+    url: https://github.com/Tartarus6/sonix-player
+    about: For streaming, Wi-Fi or the R3 Pro II. Please don't report problems with SonixOS For Kids there.
