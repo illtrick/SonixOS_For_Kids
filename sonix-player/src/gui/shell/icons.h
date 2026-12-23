@@ -219,6 +219,8 @@ extern const lv_image_dsc_t icon_ebook_cover_small;
 extern const lv_image_dsc_t icon_bookmark;
 extern const lv_image_dsc_t icon_bookmark_check;
 extern const lv_image_dsc_t icon_heart;
+extern const lv_image_dsc_t icon_parental_lock;
+extern const lv_image_dsc_t icon_parental_pencil_large;
 extern const lv_image_dsc_t icon_quality_lossy;
 extern const lv_image_dsc_t icon_quality_cd;
 extern const lv_image_dsc_t icon_quality_hifi;

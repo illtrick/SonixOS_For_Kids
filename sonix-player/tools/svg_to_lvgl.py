@@ -383,6 +383,10 @@ ICONS = [
     # The heart that jumps out when the coffee QR code is closed. 160 px
     # because the animation grows it to 1:1 and no further.
     ("heart.svg", "heart", 160),
+    # Parental controls: the rows that ask for the code, and the page that shows
+    # the recovery code.
+    ("lock.svg", "parental_lock", 28),
+    ("pencil-large.svg", "parental_pencil_large", 72),
 ]
 
 # Main menu and section tiles, which keep their own colours and are therefore
