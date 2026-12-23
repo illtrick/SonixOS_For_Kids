@@ -396,6 +396,14 @@ build_target/lvgl/%.o: $(LVGL_DIR)/%.c $(TARGET_FLAGS_STAMP)
 compile_commands.json:
 	@python3 generate_compile_commands.py
 
+# The parental rules on their own, with no display and no device.
+.PHONY: test-parental
+test-parental:
+	@mkdir -p build_host
+	$(CC) -Wall -Wextra -I. -o build_host/parental_test tests/parental_test.c src/system/parental/parental.c \
+		src/system/core/config.c src/system/core/sha256.c
+	./build_host/parental_test
+
 clean:
 	rm -rf build_host build_target build_gen $(HOST_BIN) $(TARGET_BIN) $(TARGET_DEBUG_BIN) $(LAUNCH_BIN) compile_commands.json compile_flags.txt
 
