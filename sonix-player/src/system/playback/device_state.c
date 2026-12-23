@@ -10,6 +10,8 @@
 #include "src/system/device/system.h"
 #include "src/system/library/library.h"
 #include "src/system/library/metadata.h"
+#include "src/system/parental/parental.h"
+#include "src/system/parental/parentalfiles.h"
 #include "src/system/playback/audiobook.h"
 #include "src/system/playback/playhistory.h"
 #include "src/system/playback/playlist.h"
@@ -536,6 +538,10 @@ static double podcast_resume(const char *filepath) {
 // `position` is where to start; below zero means the beginning, which is what
 // every caller but the resume below wants.
 static void load_and_play_at(const char *filepath, double position) {
+	if (parental_file_blocked(filepath)) {
+		return;
+	}
+
 	// A position picked on the outgoing track means nothing on this one, and
 	// the track can change under a held button -- the queue advances on its
 	// own when the outgoing one ends.
@@ -595,9 +601,27 @@ static void load_and_play_at(const char *filepath, double position) {
 
 static void load_and_play(const char *filepath) { load_and_play_at(filepath, -1.0); }
 
+// A queue can hold files the parental controls keep from being played: a book
+// in a playlist, or one put in the queue while it was allowed. `path` is the
+// entry the queue has come to; the first one from there on that may be played
+// takes its place. False when there is none.
+static bool step_over_blocked(char *path, size_t size, bool (*step)(char *out, size_t out_size)) {
+	int left = parental_file_blocked(path) ? playlist_count() : 0;
+	while (parental_file_blocked(path)) {
+		if (left-- <= 0 || !step(path, size)) {
+			return false;
+		}
+	}
+	return true;
+}
+
 // The same without starting: the track comes up paused at its beginning, and
 // play starts it. The queue is left as it is.
 static void load_paused(const char *filepath) {
+	if (parental_file_blocked(filepath)) {
+		return;
+	}
+
 	scrub_cancel();
 	history_leave_for(filepath, -1.0);
 	radio_clear();
@@ -624,6 +648,11 @@ static void load_paused(const char *filepath) {
 // tap on the file would build, but the track comes up paused at `position`
 // instead of playing.
 void device_state_restore_file(const char *filepath, double position) {
+	// Left on the card as it was saved, for when it is allowed again.
+	if (parental_file_blocked(filepath)) {
+		return;
+	}
+
 	// Same reason as load_and_play: this changes the track too.
 	scrub_cancel();
 
@@ -678,6 +707,11 @@ static void restore_queue_album(void) {
 // next and prev work from the first press.
 void device_state_restore_index(library_index_t *ix, int start_index, const char *const *extra,
 								const int *extra_slots, int extra_count, const char *filepath, double position) {
+	if (parental_file_blocked(filepath)) {
+		library_index_close(ix);
+		return;
+	}
+
 	// Same reason as load_and_play: this changes the track too.
 	scrub_cancel();
 
@@ -718,7 +752,7 @@ void device_state_restore_index(library_index_t *ix, int start_index, const char
 	}
 
 	char path[512];
-	if (!playlist_current_path(path, sizeof(path))) {
+	if (!playlist_current_path(path, sizeof(path)) || parental_file_blocked(path)) {
 		device_state_restore_file(filepath, position);
 		return;
 	}
@@ -742,6 +776,10 @@ void device_state_restore_index(library_index_t *ix, int start_index, const char
 
 void device_state_restore_list(const char *const *list, int count, int start_index, bool custom, const char *filepath,
 							   double position) {
+	if (parental_file_blocked(filepath)) {
+		return;
+	}
+
 	// Same reason as load_and_play: this changes the track too.
 	scrub_cancel();
 
@@ -764,7 +802,7 @@ void device_state_restore_list(const char *const *list, int count, int start_ind
 	}
 
 	char path[512];
-	if (!playlist_current_path(path, sizeof(path))) {
+	if (!playlist_current_path(path, sizeof(path)) || parental_file_blocked(path)) {
 		device_state_restore_file(filepath, position);
 		return;
 	}
@@ -796,6 +834,10 @@ void device_state_restore_list(const char *const *list, int count, int start_ind
 // load_and_play() because only a book has a position to come back to, and the
 // difference should be visible at the call site.
 void device_state_play_file_at(const char *filepath, double position) {
+	if (parental_file_blocked(filepath)) {
+		return;
+	}
+
 	// Same reason as load_and_play: this changes the track too.
 	scrub_cancel();
 
@@ -831,6 +873,10 @@ void device_state_play_file_at(const char *filepath, double position) {
 }
 
 void device_state_play_file(const char *filepath) {
+	if (parental_file_blocked(filepath)) {
+		return; // and the queue stays what it was
+	}
+
 	// The queue is built from the selected file's directory, so playback can
 	// continue past this track.
 	char folder[512];
@@ -857,7 +903,7 @@ bool device_state_play_index(library_index_t *ix, int start_index) {
 	}
 
 	char path[512];
-	if (!playlist_current_path(path, sizeof(path))) {
+	if (!playlist_current_path(path, sizeof(path)) || !step_over_blocked(path, sizeof(path), playlist_next)) {
 		return false;
 	}
 	load_and_play(path);
@@ -871,7 +917,7 @@ void device_state_play_list(const char *const *list, int count, int start_index)
 	playlist_load_paths(list, count, start_index);
 
 	char path[512];
-	if (playlist_current_path(path, sizeof(path))) {
+	if (playlist_current_path(path, sizeof(path)) && step_over_blocked(path, sizeof(path), playlist_next)) {
 		load_and_play(path);
 	}
 }
@@ -897,6 +943,10 @@ void device_state_play_list_ordered_at(const char *const *list, int count, int s
 
 // Jumps to a specific entry of the current queue: the queue page's tap.
 bool device_state_play_queue_index(int index) {
+	char wanted[512];
+	if (playlist_path_at(index, wanted, sizeof(wanted)) && parental_file_blocked(wanted)) {
+		return false;
+	}
 	if (!playlist_set_current(index)) {
 		return false;
 	}
@@ -1208,6 +1258,9 @@ static bool play_album_beside(const char *album, bool forward) {
 	return start_album(wanted, forward);
 }
 
+// How many blocked folders are walked back over before giving up.
+#define BLOCKED_FOLDERS_MAX 256
+
 // Starts the folder either side of the one the queue was built from, opening on
 // its first track going forward and on its last going back. False when there is
 // nothing that side -- a queue that is not a folder's, a folder outside the
@@ -1229,7 +1282,17 @@ static bool play_folder_beside(const char *file, bool forward) {
 	char wanted[512];
 	bool have = forward ? playlist_next_folder(root, folder, wanted, sizeof(wanted))
 						: playlist_prev_folder(root, folder, wanted, sizeof(wanted));
-	if (!have) {
+	// Past the audiobooks while those may not be played. Forward in one step:
+	// their folder comes after everything in it.
+	for (int i = 0; have && i < BLOCKED_FOLDERS_MAX && parental_file_blocked(wanted); i++) {
+		snprintf(folder, sizeof(folder), "%s", wanted);
+		char *below = forward ? strchr(folder + strlen(root) + 1, '/') : NULL;
+		if (below) {
+			*below = '\0';
+		}
+		have = forward ? playlist_next_folder(root, folder, wanted, sizeof(wanted)) : playlist_prev_folder(root, folder, wanted, sizeof(wanted));
+	}
+	if (!have || parental_file_blocked(wanted)) {
 		return false;
 	}
 
@@ -1329,7 +1392,7 @@ bool device_state_advance_auto(char *out_path, size_t out_size) {
 		return true;
 	}
 
-	if (!playlist_advance_auto(path, sizeof(path))) {
+	if (!playlist_advance_auto(path, sizeof(path)) || !step_over_blocked(path, sizeof(path), playlist_advance_auto)) {
 		// The queue is spent, and there was no record to follow: the last
 		// track has been heard to its end.
 		playhistory_left();
@@ -1435,7 +1498,7 @@ bool device_state_next(char *out_path, size_t out_size) {
 		return true;
 	}
 
-	if (!playlist_next(path, sizeof(path)))
+	if (!playlist_next(path, sizeof(path)) || !step_over_blocked(path, sizeof(path), playlist_next))
 		return false;
 
 	load_and_play(path);
@@ -1461,7 +1524,7 @@ bool device_state_prev(char *out_path, size_t out_size) {
 		return true;
 	}
 
-	if (!playlist_prev(path, sizeof(path)))
+	if (!playlist_prev(path, sizeof(path)) || !step_over_blocked(path, sizeof(path), playlist_prev))
 		return false;
 
 	load_and_play(path);
@@ -1642,6 +1705,32 @@ void device_state_seek(double seconds) {
 }
 
 void device_state_stop(void) { audio_stop(); }
+
+bool device_state_parental_changed(void) {
+	if (radio_is_active() && !parental_allowed(PARENTAL_STREAMING)) {
+		radio_clear();
+		return true;
+	}
+	if (!parental_file_blocked(current_metadata_file)) {
+		return false;
+	}
+	fprintf(stderr, "parental: '%s' is no longer allowed\n", current_metadata_file);
+
+	// Where it was left, written down first: that is where it picks up.
+	device_state_remember_flush();
+	scrub_cancel();
+	audio_stop();
+	audio_forget_file();
+	current_metadata_file[0] = '\0';
+	memset(&current_metadata, 0, sizeof(current_metadata));
+	audiobook_track_changed("");
+	apply_track_speed();
+	started_file[0] = '\0';
+	interrupted_file[0] = '\0';
+	interrupted_pos = -1.0;
+	playlist_clear();
+	return true;
+}
 
 void device_state_set_volume(long volume) { set_volume(volume); }
 

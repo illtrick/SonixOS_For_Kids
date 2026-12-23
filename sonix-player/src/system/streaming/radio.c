@@ -20,6 +20,7 @@
 #include "src/system/net/http.h"
 #include "src/system/core/lang.h"
 #include "src/system/net/tls.h"
+#include "src/system/parental/parental.h"
 #include "src/system/streaming/onair.h"
 #include "src/system/streaming/radioflac.h"
 #include "src/system/playback/playhistory.h"
@@ -3167,7 +3168,7 @@ static bool transport_start(void) {
 }
 
 bool radio_play(const radio_station_t *station) {
-	if (!station || radio_station_problem(station)) {
+	if (!station || radio_station_problem(station) || !parental_allowed(PARENTAL_STREAMING)) {
 		return false;
 	}
 

@@ -67,6 +67,11 @@ void bluetooth_set_enabled(bool on);
 // Bluetooth up" sees the truth while it is parked.
 void bluetooth_set_enabled_transient(bool on);
 
+// After a change of the parental controls: off, radio and all, while Bluetooth
+// is not allowed, and back to what the switch was left at once it is. The
+// saved switch is not touched either way.
+void bluetooth_parental_changed(void);
+
 // Call after a resume from suspend-to-RAM. The daemons live through `mem` --
 // they are only processes -- but the radio under them does not, and nothing
 // tells them so: the stack looks up and answers nothing. This puts it back,

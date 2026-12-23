@@ -96,6 +96,11 @@ void wifi_set_enabled(bool on);
 // wake.
 void wifi_set_enabled_transient(bool on);
 
+// After a change of the parental controls: off while Wi-Fi is not allowed, and
+// back to what the switch was left at once it is. The saved switch is not
+// touched either way.
+void wifi_parental_changed(void);
+
 // A snapshot of where the radio is. Never blocks.
 void wifi_get_status(wifi_status_t *out);
 

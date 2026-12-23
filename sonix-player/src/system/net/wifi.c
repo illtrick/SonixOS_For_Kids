@@ -19,6 +19,7 @@
 
 #include "src/system/device/clock.h"
 #include "src/system/core/config.h"
+#include "src/system/parental/parental.h"
 #include "src/system/core/logging.h"
 #include "src/system/device/power.h"
 #include "src/system/device/sysserver.h"
@@ -130,6 +131,7 @@ static job_t queue[JOB_QUEUE_LEN];
 static int queue_head, queue_count;
 
 static bool g_enabled;			 // the switch, as the user left it
+static bool g_parental_off;		 // held off by the parental controls; init and the GUI thread only
 static bool g_power_busy;		 // a power job is in flight
 static bool g_scanning;
 static wifi_status_t g_status;
@@ -1370,7 +1372,8 @@ void wifi_init(void) {
 		return;
 	}
 
-	g_enabled = config_get_int("wireless", "wifi", 0) != 0;
+	g_parental_off = !parental_allowed(PARENTAL_WIFI);
+	g_enabled = config_get_int("wireless", "wifi", 0) != 0 && !g_parental_off;
 	g_status.state = WIFI_STATE_OFF;
 
 	if (pthread_create(&worker, NULL, wifi_worker, NULL) != 0) {
@@ -1398,7 +1401,7 @@ bool wifi_get_enabled(void) {
 }
 
 static void set_enabled(bool on, bool remember) {
-	if (!worker_running) {
+	if (!worker_running || (on && !parental_allowed(PARENTAL_WIFI))) {
 		return;
 	}
 
@@ -1432,6 +1435,19 @@ void wifi_set_enabled(bool on) { set_enabled(on, true); }
 // the config comes back after a reboot as "the user switched Wi-Fi off", with
 // the toggle reading off and no way to tell it was the power saver.
 void wifi_set_enabled_transient(bool on) { set_enabled(on, false); }
+
+void wifi_parental_changed(void) {
+	bool off = !parental_allowed(PARENTAL_WIFI);
+	if (off == g_parental_off) {
+		return;
+	}
+	g_parental_off = off;
+	if (off) {
+		set_enabled(false, false);
+	} else if (config_get_int("wireless", "wifi", 0) && wifi_available()) {
+		set_enabled(true, false);
+	}
+}
 
 bool wifi_busy(void) {
 	pthread_mutex_lock(&lock);

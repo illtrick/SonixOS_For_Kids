@@ -10,6 +10,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "src/system/parental/parental.h"
 #include "src/system/core/config.h"
 #include "src/system/core/logging.h"
 #include "src/system/device/system.h"
@@ -361,6 +362,11 @@ bool adb_set_enabled(bool enabled) {
 
 void adb_apply_saved_state(void) {
 	if (!config_get_bool("system", "adb", false)) {
+		return;
+	}
+	// Left on from before the parental controls: the developer options page puts
+	// the setting right, and it does not run until then.
+	if (parental_active() && !config_get_bool("parental", "adb_by_parent", false)) {
 		return;
 	}
 	wanted = true;

@@ -95,6 +95,10 @@ int alsa_dsd_gain_index(void);
 void set_high_gain(int enabled);
 int get_high_gain(void);
 
+// After a change of the parental controls: line out off and the gain low while
+// they are not allowed, and every level under the parental ceiling at once.
+void volume_parental_changed(void);
+
 // What is plugged into the jacks right now.
 #define JACK_NONE 0
 #define JACK_HEADSET 1	// 3.5 mm

@@ -25,6 +25,8 @@
 #include "src/gui/settings/settings.h"
 #include "src/system/device/adb.h"
 #include "src/system/audio/alsa-controls.h"
+#include "src/system/parental/parental.h"
+#include "src/system/parental/parentalfiles.h"
 #include "src/system/playback/sleeptimer.h"
 #include "src/system/audio/usbaudio.h"
 #include "src/system/audio/audio.h"
@@ -95,8 +97,7 @@ static void host_shot_poll_cb(lv_timer_t *timer) {
 static bool restore_saved_track(void) {
 	char saved_track[512];
 	double saved_pos = 0;
-	if (!library_playback_state_load(saved_track, sizeof(saved_track), &saved_pos) ||
-		access(saved_track, R_OK) != 0) {
+	if (!library_playback_state_load(saved_track, sizeof(saved_track), &saved_pos) || access(saved_track, R_OK) != 0 || parental_file_blocked(saved_track)) {
 		return false;
 	}
 
@@ -1896,6 +1897,7 @@ int main(int argc, char **argv) {
 	bool first_start = stat(config_file, &config_st) != 0;
 #endif
 	config_init(config_file);
+	parental_init(); // before the pages: each asks what it may show as it is built
 
 	// A start by the cable is the charging screen alone, until the power key is
 	// held: before anything else opens the display, the keys or the audio.

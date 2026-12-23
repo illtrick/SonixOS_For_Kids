@@ -32,6 +32,7 @@
 #include "src/system/core/logging.h"
 #include "src/system/device/power.h"
 #include "src/system/device/sysserver.h" // only for the notification socket now
+#include "src/system/parental/parental.h"
 #include "src/system/remote/sonixlink_bt.h"
 #include "src/system/core/utils.h"
 
@@ -107,6 +108,7 @@
 typedef enum {
 	JOB_NONE = 0,
 	JOB_POWER, // arg_int: 1 on, 0 park off, -1 deliberate off
+	JOB_BOOT_STACK_DOWN,
 	JOB_SCAN,
 	JOB_SCAN_STOP,
 	JOB_REFRESH,
@@ -114,10 +116,10 @@ typedef enum {
 	JOB_CONNECT,
 	JOB_DISCONNECT,
 	JOB_FORGET,
-	JOB_CODECS,		  // re-read what the connected sink offers
-	JOB_LDAC_QUALITY, // restart bluealsa so it reads the new --ldac-quality
+	JOB_CODECS,			  // re-read what the connected sink offers
+	JOB_LDAC_QUALITY,	  // restart bluealsa so it reads the new --ldac-quality
 	JOB_RECEIVER_PROFILE, // restart bluealsa with or without the A2DP sink
-	JOB_DISCOVERABLE, // arg_int: 1 visible to everyone, 0 not
+	JOB_DISCOVERABLE,	  // arg_int: 1 visible to everyone, 0 not
 	// The name the adapter answers with. Carried in g_local_name rather than in
 	// the job: a name is longer than `text` holds.
 	JOB_SET_NAME,
@@ -150,6 +152,7 @@ static job_t queue[JOB_QUEUE_LEN];
 static int queue_head, queue_count;
 
 static bool g_enabled;
+static bool g_parental_off; // held off by the parental controls; init and the GUI thread only
 static bool g_busy;
 static bool g_scanning;
 static bool g_discoverable; // what the Bluetooth list page asked for, last
@@ -3028,6 +3031,10 @@ static void *bluetooth_worker(void *arg) {
 				pthread_mutex_unlock(&lock);
 				break;
 
+			case JOB_BOOT_STACK_DOWN:
+				bluetooth_power_down_stack();
+				break;
+
 			case JOB_SCAN:
 				do_scan();
 				break;
@@ -3204,6 +3211,20 @@ void bluetooth_init(void) {
 
 	sysserver_listen(notification_cb);
 
+	if (!parental_allowed(PARENTAL_BLUETOOTH)) {
+		// Switched off by the parental controls, whatever the switch was left
+		// at. The init script has the stack running by now, and main.c only
+		// puts it down when the switch itself is off.
+		bool wanted = g_enabled;
+		g_enabled = false;
+		g_parental_off = true;
+		if (wanted || !config_get_int("power", "bluetooth_off", 1)) {
+			job_t job = {.type = JOB_BOOT_STACK_DOWN};
+			post_job(&job);
+		}
+		return;
+	}
+
 	if (g_enabled && bluetooth_available()) {
 		job_t job = {.type = JOB_POWER, .arg_int = 1};
 		g_busy = true;
@@ -3221,7 +3242,7 @@ bool bluetooth_get_enabled(void) {
 }
 
 static void set_enabled(bool on, bool remember) {
-	if (!worker_running) {
+	if (!worker_running || (on && !parental_allowed(PARENTAL_BLUETOOTH))) {
 		return;
 	}
 
@@ -3255,7 +3276,8 @@ static void set_enabled(bool on, bool remember) {
 	}
 
 	// The sign carries which kind of "off" this is: see do_power().
-	job_t job = {.type = JOB_POWER, .arg_int = on ? 1 : (remember ? -1 : 0)};
+	bool deliberate = remember || !parental_allowed(PARENTAL_BLUETOOTH);
+	job_t job = {.type = JOB_POWER, .arg_int = on ? 1 : (deliberate ? -1 : 0)};
 	post_job(&job);
 }
 
@@ -3265,6 +3287,19 @@ void bluetooth_set_enabled(bool on) { set_enabled(on, true); }
 // must survive a battery pulled while the device was asleep in a pocket, and a
 // park written to the config comes back as "the user switched Bluetooth off".
 void bluetooth_set_enabled_transient(bool on) { set_enabled(on, false); }
+
+void bluetooth_parental_changed(void) {
+	bool off = !parental_allowed(PARENTAL_BLUETOOTH);
+	if (off == g_parental_off) {
+		return;
+	}
+	g_parental_off = off;
+	if (off) {
+		set_enabled(false, false);
+	} else if (config_get_int("wireless", "bluetooth", 0) && bluetooth_available()) {
+		set_enabled(true, false);
+	}
+}
 
 void bluetooth_notify_resume(void) {
 	if (!worker_running) {

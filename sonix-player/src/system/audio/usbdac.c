@@ -8,6 +8,7 @@
 #include "src/system/device/power.h"
 #include "src/system/device/system.h"
 #include "src/system/device/usb.h"
+#include "src/system/parental/parental.h"
 
 #include <errno.h>
 #include <dirent.h>
@@ -668,6 +669,9 @@ failed:
 bool usbdac_start(void) {
 	if (usbdac_is_active() || start_thread_valid) {
 		return true;
+	}
+	if (!parental_allowed(PARENTAL_DAC)) {
+		return false;
 	}
 
 	pthread_mutex_lock(&lock);
